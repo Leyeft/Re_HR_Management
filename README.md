@@ -12,7 +12,7 @@ Crewly manages a company's staff, departments and leave. Employees request leave
 | **Live API** | **https://rehrmanagement-production.up.railway.app/api** (same domain; e.g. `/up` is the health check) |
 | **API documentation** | Postman collection in [`docs/postman/`](docs/postman/) (51 endpoints, each with a real example response) |
 | **User guide** | How to use Crewly, every role and every rule: [USER_GUIDE.md](USER_GUIDE.md) |
-| **Tests** | 184 automated tests. See [TESTING.md](TESTING.md) |
+| **Tests** | 189 automated tests. See [TESTING.md](TESTING.md) |
 | **How the code works** | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md): architecture, one request traced through every file, each feature explained, where to change things |
 
 ---
@@ -197,9 +197,7 @@ Each request has a saved example response, recorded from the real API.
 | POST | `/auth/forgot-password` | public | Email a reset link |
 | POST | `/auth/reset-password` | public | Set a new password with the emailed token |
 | **Profile** | | | |
-| PUT | `/profile` | signed in | Update name and email |
 | PUT | `/profile/password` | signed in | Change password (needs the current password) |
-| POST / DELETE | `/profile/avatar` | signed in | Upload (multipart `avatar`) or remove the profile photo |
 | POST | `/profile/verification-email` | signed in | Send the email-verification link |
 | **Dashboard and notifications** | | | |
 | GET | `/dashboard` | signed in | Company figures (Admin/HR) or personal figures |
@@ -217,7 +215,7 @@ Each request has a saved example response, recorded from the real API.
 | GET | `/approvals/history` | Head | All leave in my department |
 | POST | `/approvals/{id}/approve`, `/approvals/{id}/reject` | Head | Step 1 decision (reject needs a reason) |
 | **HR / Admin** | | | |
-| GET | `/hr/leave-requests` | HR, Admin | All leave (`search`, `department`, `status`, `type`, `from`, `to`, `page`) |
+| GET | `/hr/leave-requests` | HR, Admin | All leave that **reached HR** (`search`, `department`, `status` = pending_hr / approved / rejected / cancelled, `type`, `from`, `to`, `page`). Requests waiting for the Head are never listed |
 | POST | `/hr/leave-requests/{id}/approve`, `/{id}/reject` | HR, Admin | Final decision |
 | GET, POST | `/departments` | HR, Admin | List (`search`, `trashed=only`, `per_page=all`) and create |
 | GET, PUT, DELETE | `/departments/{id}` | HR, Admin | Show, update (incl. `parent_id`), soft delete |
@@ -226,6 +224,7 @@ Each request has a saved example response, recorded from the real API.
 | GET, PUT, DELETE | `/employees/{id}` | HR, Admin² | Show, update (incl. `skills`), soft delete |
 | POST | `/employees/{id}/restore` | HR, Admin² | Restore |
 | GET | `/employees/{id}/leave-requests` | HR, Admin | Leave history |
+| POST / DELETE | `/employees/{id}/avatar` | HR, Admin² | Upload (multipart `avatar`) or remove the person's profile photo |
 | GET, POST, PUT, DELETE | `/skills`, `/skills/{id}` | HR, Admin | Skills CRUD |
 | GET, PUT | `/settings/leave` | HR, Admin | Rollover on/off and maximum days |
 | POST, DELETE | `/holidays`, `/holidays/{id}` | HR, Admin | Add or remove a public holiday |
@@ -357,6 +356,7 @@ erDiagram
         text cancellation_reason
         bigint head_approved_by FK
         timestamp head_approved_at
+        timestamp sent_to_hr_at
         bigint hr_approved_by FK
         timestamp hr_approved_at
     }

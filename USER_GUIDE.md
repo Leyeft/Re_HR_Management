@@ -26,7 +26,7 @@ Everyone has a **role**: Employee, HR or Admin. Separately, an employee can be t
 
 | What | Employee | Head | HR | Admin |
 | --- | :-: | :-: | :-: | :-: |
-| Sign in, edit own profile, photo and password | ✅ | ✅ | ✅ | ✅ |
+| Sign in, view own profile, change own password | ✅ | ✅ | ✅ | ✅ |
 | See own dashboard, leave balance and notifications | ✅ | ✅ | ✅ | ✅ |
 | Request and cancel own leave | ✅ | ✅ | ✅ | ✅ |
 | See own monthly salary | ✅ | ✅ | ✅ | ✅ |
@@ -35,6 +35,7 @@ Everyone has a **role**: Employee, HR or Admin. Separately, an employee can be t
 | Give final approval to leave (step 2) and see all leave | — | — | ✅ | ✅ |
 | Company dashboard with charts | — | — | ✅ | ✅ |
 | Add, edit, delete and restore employees and departments | — | — | ✅ | ✅ |
+| Change anyone's name, email or profile photo | — | — | ✅ | ✅ |
 | Manage skills, holidays and leave settings | — | — | ✅ | ✅ |
 | See and set everyone's salary (never their own) | — | — | ✅ | ✅ |
 | Activity log and CSV/PDF reports | — | — | ✅ | ✅ |
@@ -107,6 +108,8 @@ You submit  →  Head of Department approves  →  HR approves  →  Approved
 - **A department with no Head:** requests go straight to HR.
 - A rejection always includes a **reason**, which you see on the request and in your notification.
 - You get a notification at each step.
+- **HR only hears about your request once your Head approves it.** Until then, only you and your Head can see it. If your Head rejects it, it stops there.
+- You always see all your own requests in **My Leave**, whatever happened to them.
 
 ### Other leave rules
 
@@ -142,9 +145,7 @@ Click the **bell** to see recent notifications, or **Notifications** in your men
 
 Open **Profile** from the menu under your name.
 
-- **Your account:** your role, Employee ID, department, rank and monthly salary. Only HR can change these.
-- **Profile photo:** upload a JPG, PNG or WebP image (at most 2 MB, between 64×64 and 4000×4000 pixels), or remove it.
-- **Name and email:** you can change them. A new email must be verified again.
+- **Your account:** your photo, name, email, role, Employee ID, department, rank and monthly salary. You can see them but not change them: **ask HR** if anything is wrong or out of date.
 - **Verify your email:** if you see the yellow banner, click **Send verification email** and open the link in the email.
 
 ### Change your password
@@ -181,7 +182,9 @@ Heads **can't see salaries**, not even for their own staff.
 
 ### Final leave approval
 
-Open **All Leave**. It lists every request in the company. Search by name, or filter by status, type, department or dates. Requests marked **Awaiting HR** need your decision: **Approve** or **Reject** (with a reason). You can only approve a request after the Head has approved it, or if it skipped the Head step.
+Open **All Leave**. It lists every request that has **reached HR**: the Head approved it, or it skipped the Head step (a Head's own leave, a department with no Head, sick leave). Search by name, or filter by status, type, department or dates. Requests marked **Awaiting HR** need your decision: **Approve** or **Reject** (with a reason).
+
+Requests still waiting for a Head don't appear anywhere for HR or Admin (not in All Leave, reports, the dashboard or the employee's page), and you aren't notified about them. Requests a Head rejected, or the employee cancelled before the Head decided, never reach All Leave, but they do appear in the employee's leave history and PDF record, so the record stays complete. Every action is still in the **Activity log**.
 
 ### Employees
 
@@ -189,7 +192,8 @@ Open **Employees**.
 
 - **Search and filter** by name, department, rank or skill, and sort the list. Click a person for their full profile and leave history.
 - **Add employee:** enter their name, work email, a temporary password (at least 8 characters), date of birth, department, date hired, role, rank, skills and salary. The **Employee ID** is created automatically from the department (for example 100001).
-- **Edit:** change any of these except the password, which only the person changes.
+- **Edit:** change any of these except the password, which only the person changes. People can't change their own name or email, so HR does it here. A new email must be verified again.
+- **Profile photo:** on the person's page, click **Upload photo** (or **Change photo**) under their picture, check the preview and click **Save photo**; or click **Remove**. JPG, PNG or WebP, at most 2 MB, between 64×64 and 4000×4000 pixels.
 - **Delete:** the person can no longer sign in, and their pending requests are cancelled. Their past leave stays on record.
 - **Deleted tab:** shows removed employees. Click **Restore** to bring someone back. Their department must exist.
 
@@ -265,6 +269,7 @@ These rules keep the system usable. If you try one, Crewly explains why and what
 - **A department with employees can't be deleted.**
 - **Employee IDs are never reused**, even after someone is deleted.
 - **No one changes their own salary**, and only an Admin manages Admin accounts.
+- **Only HR and Admin change names, emails and photos.** Everyone can change their own password.
 - **Leave:** no overlapping requests, no more than your allowance, no requests on weekends or holidays only, and annual or professional leave can't start in the past.
 
 ---
@@ -282,6 +287,9 @@ Your Head hasn't acted yet. If your department has no Head, requests go straight
 
 **I didn't get the email to reset my password or verify my email.**
 Check your spam folder. If email isn't set up on the server yet, ask HR to help you.
+
+**My name, email or photo is wrong.**
+Ask HR. They change it on the Employees page. You can still change your own password in **Profile**.
 
 **Who can see my salary?**
 Only you, HR and Admin. Your Head of Department can't.

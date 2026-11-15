@@ -2,7 +2,7 @@
 
 _Last updated: 2026-11-09_
 
-Crewly is tested at four levels: unit, integration, system and security. All **184 automated tests pass**: 31 unit tests and 153 integration (API) tests. System tests are run by hand in the browser.
+Crewly is tested at four levels: unit, integration, system and security. All **189 automated tests pass**: 31 unit tests and 158 integration (API) tests. System tests are run by hand in the browser.
 
 ```
 cd hr-system\hr-system
@@ -58,6 +58,8 @@ The automated suite runs in about 5 seconds, so it is re-run after every change.
 | 2026-11-07 | Fixes for B01–B03, B05, B06 and B08–B13 | Done |
 | 2026-11-08 | Fixes for B04, B07 and B14–B23; unit, integration and report tests written; 111 of 111 pass | Done |
 | 2026-11-08 | Rebuild as a REST API + React SPA; API tests added for every endpoint; old page tests moved to the API; B24–B26 found and fixed; 153 of 153 pass | Done |
+| 2026-11-15 | B27 fixed (name, email and photo made HR-only); 185 of 185 pass | Done |
+| 2026-11-15 | B28 fixed (HR only sees leave once the Head approves); 189 of 189 pass | Done |
 | To schedule | System test run on MySQL with the demo data (section 4.4.4.3) | Planned |
 | To schedule | Acceptance test with stakeholders and the evaluation committee | Planned |
 
@@ -86,6 +88,8 @@ Every defect found during review and testing is logged with an ID, its severity 
 
 | ID | Found | Description | Severity | How found | Fix | Fixed |
 | --- | --- | --- | --- | --- | --- | --- |
+| B28 | 2026-11-15 | HR's All Leave, reports, dashboard and employee pages showed requests still waiting for the Head, before the Head had decided | Medium | Stakeholder review | New `sent_to_hr_at`; All Leave and its export show only requests that reached HR; the employee's record leaves out requests still waiting; `pending_head` removed from HR's filter and dashboard | 2026-11-15 |
+| B27 | 2026-11-15 | Employees could change their own name, email and photo on the Profile page, so the HR record could be changed without HR knowing | Medium | Stakeholder review | Self-service endpoints removed; HR/Admin change them on the Employees page (`/employees/{id}/avatar` for photos); an email changed by HR must be verified again | 2026-11-15 |
 | B26 | 2026-11-08 | API returned the code `http_error` instead of `forbidden` for some refused requests | Low | Running the API tests | Error handler maps every 403 / 404 to its proper code | 2026-11-08 |
 | B25 | 2026-11-08 | HR had exactly the same rights as Admin, so an HR user could make themselves an Admin | High | Reviewing roles against the brief | `EmployeePolicy`: only an Admin can give the Admin role or edit / remove an Admin account | 2026-11-08 |
 | B24 | 2026-11-08 | Creating several employees at once could give two of them the same Employee ID | Medium | Seeder test (factory made 2 at once) | The ID is assigned by the model at the moment each record is saved | 2026-11-08 |
@@ -117,20 +121,20 @@ Every defect found during review and testing is logged with an ID, its severity 
 
 ## 4.4.4.2 Integration Tests
 
-All 153 integration tests pass. Each one sends a real HTTP request to the REST API, signed in as a given role (Sanctum). The request goes through the full stack: routes, middleware, FormRequest validation, controller, services, models and database. The test then checks the JSON response and what was saved. They are Laravel feature tests in `hr-system/hr-system/tests/Feature/`, and each test starts from an empty database.
+All 158 integration tests pass. Each one sends a real HTTP request to the REST API, signed in as a given role (Sanctum). The request goes through the full stack: routes, middleware, FormRequest validation, controller, services, models and database. The test then checks the JSON response and what was saved. They are Laravel feature tests in `hr-system/hr-system/tests/Feature/`, and each test starts from an empty database.
 
 | Test file | Module | What is verified | Tests | Result |
 | --- | --- | --- | --- | --- |
-| `Api/AuthApiTest` | Sign-in | SPA cookie login returns the profile and permissions; wrong password → structured 422; 401 shape; logout; API tokens issued, used and revoked; forgot-password doesn't reveal accounts; reset link points to the SPA and works; bad reset token refused; profile and password update; JSON 404 | 13 | Pass |
-| `Api/AccountApiTest` | Accounts | No public sign-up; verification email sent (not to verified users); signed link verifies; forged or unsigned link refused; changing email needs re-verification | 6 | Pass |
-| `Api/LeaveApiTest` | Leave flow | Submit returns 201 with working days; Employee → Head → HR → Approved over the API; business-rule codes; custom validation messages; Head/HR endpoints refuse employees; Head of another department can't approve; reject needs a reason; only the owner cancels; own list is paginated and private; HR filters | 12 | Pass |
+| `Api/AuthApiTest` | Sign-in | SPA cookie login returns the profile and permissions; wrong password → structured 422; 401 shape; logout; API tokens issued, used and revoked; forgot-password doesn't reveal accounts; reset link points to the SPA and works; bad reset token refused; password update; **people can't change their own name, email or photo**; JSON 404 | 13 | Pass |
+| `Api/AccountApiTest` | Accounts | No public sign-up; verification email sent (not to verified users); signed link verifies; forged or unsigned link refused; an email changed by HR needs re-verification | 6 | Pass |
+| `Api/LeaveApiTest` | Leave flow | Submit returns 201 with working days; Employee → Head → HR → Approved over the API; business-rule codes; custom validation messages; Head/HR endpoints refuse employees; Head of another department can't approve; reject needs a reason; only the owner cancels; own list is paginated and private; HR filters; **HR doesn't see or get notified about a request until the Head approves**; a Head-rejected request is on the employee's record but not in All Leave; a Head's own leave and sick leave reach HR straight away | 15 | Pass |
 | `Api/LeaveRulesApiTest` | Leave rules | Head's own leave and a Head-less department go to HR; weekends and holidays don't count; holiday-only and overlapping requests refused; cancelling frees the dates; sick leave only in the past and auto-approved; annual leave not in the past; professional leave unlimited; accounts without an employee record | 11 | Pass |
 | `Api/StaffApiTest` | Departments, employees, settings | Staff endpoints refuse employees; department and employee CRUD; duplicate names; department with staff can't be deleted; dropdown list; filters and pagination; last Admin / last Head codes; HR can't be Head; leave history; settings round trip; holidays; dashboard scoped by role | 13 | Pass |
 | `Api/EmployeeRulesApiTest` | Safeguards and roles | Last Admin / last HR can't be demoted or deleted; last Head can't be demoted or moved while the department has staff; **only an Admin can create, edit or remove Admins or grant the Admin role**; HR manages everyone else; unique email; demo seeder builds the company; **seeding again never undoes HR changes** (renamed departments, deleted skills, cleared holidays) and does nothing once accounts exist | 16 | Pass |
 | `Api/DataIntegrityApiTest` | Hierarchy, skills, soft deletes, factories | Parent departments; no loops; deleting a parent moves children up; soft delete cancels pending leave, keeps history, blocks sign-in, restores; restore needs the department; IDs never reused; deleted names point to restore; skills CRUD, levels, sync, filter, cascade; factories | 17 | Pass |
-| `Api/NotificationsActivityAvatarTest` | Notifications, activity log, avatars | Each leave step notifies the right person (never the actor); rejection includes the reason; list / count / mark read; can't read someone else's notification; changes logged with who and old → new; passwords never logged; sign-ins logged with last login; skill changes logged; activity filters and access; avatar upload replaces the old file; unsafe files refused | 12 | Pass |
+| `Api/NotificationsActivityAvatarTest` | Notifications, activity log, avatars | Each leave step notifies the right person (never the actor); rejection includes the reason; list / count / mark read; can't read someone else's notification; changes logged with who and old → new; passwords never logged; sign-ins logged with last login; skill changes logged; activity filters and access; HR uploads and replaces a photo (old file deleted); only HR/Admin change photos and only an Admin changes an Admin's; unsafe files refused | 13 | Pass |
 | `Api/HolidayImportTest` | Holiday upload and clear all | CSV and real Excel files (date cells); dd/mm/yyyy and ";" CSVs; preview saves nothing; a second upload replaces same dates, adds new ones and keeps the rest; re-uploading changes nothing; duplicate and invalid rows reported and skipped; refused files; clear all (one log line, days count again); employees can't import or clear; both templates download and import as they are | 17 | Pass |
-| `ReportTest` | CSV and PDF exports | Only Admin/HR can export; guests go to login; CSV rows and working days; exports use the same filters as the pages; date-range overlap; formula text neutralised; all three PDFs download | 13 | Pass |
+| `ReportTest` | CSV and PDF exports | Only Admin/HR can export; guests go to login; CSV rows and working days; exports use the same filters as the pages; the leave export leaves out requests waiting for the Head; date-range overlap; formula text neutralised; all three PDFs download | 14 | Pass |
 | `LeaveRolloverTest` | Rollover | Off by default; unused days carry over up to HR's maximum; staff hired this year carry nothing; only HR or Admin can change it | 6 | Pass |
 | `SpaShellTest` | The SPA | Every page path serves the React app; `/api` paths are not swallowed by it; the CSRF-cookie endpoint and health check work | 4 | Pass |
 | `Api/SalaryApiTest` | Salary privacy | Admin and HR see salaries (list and profile); people see their own; **a Head never receives their staff's salary**, not even inside leave requests; Heads and staff can't open the employee list; HR sets salary on create and edit (logged); leaving it out keeps it; nobody changes their own; saving your own record with it unchanged is fine; HR can't change an Admin's; must be a positive number; CSV has a salary column | 12 | Pass |
@@ -167,14 +171,14 @@ The system test checks 21 complete user tasks in the real app, end to end, as ea
 | ST17 | bobby@test.com, then james@test.com | Bobby requests leave; James opens the bell in the top bar | The bell shows an unread count; the notification opens the Approvals page | | |
 | ST18 | hr@test.com | Delete an employee, open Employees → Deleted, click Restore | The person disappears from the list, then comes back with their leave history | | |
 | ST19 | hr@test.com | Add a department "Concierge" inside "Operations"; try to put Operations inside Concierge | Concierge shows indented under Operations; Operations isn't offered as a choice inside Concierge | | |
-| ST20 | bobby@test.com | Profile → upload a JPG photo; then try an SVG or a 5 MB file | The photo shows in the top bar; the SVG and the large file are refused with a message | | |
+| ST20 | hr@test.com, then bobby@test.com | HR opens Bobby's page → Upload photo (a JPG); then tries an SVG or a 5 MB file. Bobby signs in and opens Profile | The photo shows on Bobby's page and in Bobby's top bar; the SVG and the large file are refused with a message; Bobby's Profile shows his name, email and photo with no way to edit them | | |
 | ST21 | hr@test.com | Edit Bobby's skills (add Excel – Expert); open Activity log | The change is listed with who made it and the skill added | | |
 
 ---
 
 ## 4.4.4.4 Security Tests
 
-All 31 automated security tests pass. They check five things:
+All 32 automated security tests pass. They check five things:
 
 - who can do what (access control and roles)
 - that the system can never lose its key accounts
@@ -217,6 +221,7 @@ The tests are part of the integration suite. System tests ST15 and ST20 repeat t
 | 26 | Passwords written to the activity log | Never: shown as “(hidden)” | `NotificationsActivityAvatarTest` | Pass |
 | **Uploads** | | | | |
 | 27 | Upload an SVG (can contain scripts) as a profile photo | Refused | `NotificationsActivityAvatarTest` | Pass |
+| 27a | Employee changes their own name, email or photo, or anyone's photo | 404 (no self-service endpoint) / 403 | `AuthApiTest`, `NotificationsActivityAvatarTest` | Pass |
 | 28 | Upload a PHP file renamed to `.jpg` | Refused (content checked, not just the name) | `NotificationsActivityAvatarTest` | Pass |
 | 29 | Upload a file over 2 MB or a tiny image | Refused | `NotificationsActivityAvatarTest` | Pass |
 | 30 | Uploaded file keeps its original name | Never: stored under a random name | `NotificationsActivityAvatarTest` | Pass |

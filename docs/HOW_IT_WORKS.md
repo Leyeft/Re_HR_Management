@@ -102,10 +102,12 @@ Browser (React SPA)                                   Laravel
    - Check the allowance using `$employee->leaveSummary()`, which throws `not_enough_leave`.
    - Choose the first status with `firstStatus()`: sick leave becomes `approved`; a Head's own leave, or a department with no Head, becomes `pending_hr`; everything else becomes `pending_head`.
    - Save with `LeaveRequest::create(...)`. The **LogsActivity** trait writes "Created leave request #12 …" to the activity log.
-   - **Notify** the department's Head through `LeaveUpdate`, stored in the `notifications` table.
+   - **Notify** the department's Head through `LeaveUpdate`, stored in the `notifications` table. HR is **not** told yet: `headApprove()` notifies HR only after the Head says yes.
 8. **Response:** the controller returns `new LeaveRequestResource($leave)` with status 201. The Resource decides which fields appear, including `days`.
 9. **Back in the browser:** the thunk resolves, a toast appears ("Leave request sent to your Head of Department."), and the page navigates to My leave.
 10. **The Head's side:** James's bell (`components/NotificationBell.jsx`) checks `/api/notifications/unread-count` every 30 seconds and shows "1".
+
+**What HR can see.** A request waiting for the Head is seen only by Bobby and his Head. `LeaveRequest::booted()` stamps `sent_to_hr_at` the first time a request becomes `pending_hr` or `approved`. HR's All Leave list and its export use the `reachedHr()` scope (`sent_to_hr_at` is set), so Head-rejected requests never show there either. The employee's page and PDF record use `decidedByHead()` (anything except `pending_head`), so the record stays complete. The HR dashboard doesn't count `pending_head`, and the status filter refuses it.
 
 **If something fails,** for example not enough leave: the service throws `BusinessRuleException`. The handler in `bootstrap/app.php` turns it into `422 {code: "not_enough_leave", message: "…"}`. `api/client.js` normalises the error, and `useApiForm` shows the message as a toast.
 
@@ -180,9 +182,13 @@ All rules are in `LeaveService` (see section 3), and the statuses are listed at 
 - **CSV:** streamed with a BOM so Excel shows names correctly, and `safeCell()` stops "CSV injection" (text like `=HYPERLINK(...)` running as a formula).
 - These are normal links on **web routes**, so the browser sends the session cookie automatically.
 
-### Profile photo
+### Profile, name, email and photo
+- People **can't change their own name, email or photo**: only HR/Admin can, so the HR record stays correct. The Profile page is read-only except for the link to **Change password** (`PUT /api/profile/password`).
+- Name and email are changed with the normal employee edit (`PUT /api/employees/{id}`). `EmployeeService::update()` clears `email_verified_at` when the email changes, so the new address must be verified.
+- Photos: `EmployeeAvatarController` (`POST` / `DELETE /api/employees/{id}/avatar`), behind `role:admin,hr`. It calls `Gate::authorize('manage', $employee)`, so only an Admin can change an Admin's photo.
 - `UploadAvatarRequest` accepts real JPG, PNG or WebP images only, up to 2 MB and 64–4000 px. **SVG is refused** because it can contain scripts.
-- `ProfileController::uploadAvatar()` stores the photo under a random name on the disk named by `AVATAR_DISK`, and deletes the old one.
+- The photo is stored under a random name on the disk named by `AVATAR_DISK`, and the old one is deleted.
+- On the page: `components/EmployeePhoto.jsx` on the employee's page. If HR changes their own photo, it also updates the picture in the top bar (`userUpdated`).
 
 ### Errors (one shape everywhere)
 - **Server:** `bootstrap/app.php` → `withExceptions()` turns every exception on `/api/*` into `{code, message, errors}`. Business rules throw `App\Exceptions\BusinessRuleException` with their own `code`.

@@ -1,6 +1,6 @@
 # Handoff — Crewly HR Management System
 
-_Last updated: 2026-11-09_
+_Last updated: 2026-11-15_
 
 Read this first when picking the project up. It says where things are, what's done, what's left, and the decisions behind them. For how the code works, read [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
@@ -14,7 +14,7 @@ Read this first when picking the project up. It says where things are, what's do
 | **Code** | `hr-system/hr-system/` inside this repo |
 | **Repo / branch** | `github.com/Leyeft/Re_HR_Management`, branch **`main`** (git remote `personal`). Local `main` tracks `personal/main`. `react-frontend` is an old branch, identical to an earlier `main`. **The user wants it kept: don't touch or delete it** |
 | **Live site** | **https://rehrmanagement-production.up.railway.app** (Railway). It redeploys automatically on every push to `main` |
-| **Tests** | **184 passing**: 31 unit + 153 API feature tests (`php artisan test`) |
+| **Tests** | **189 passing**: 31 unit + 158 API feature tests (`php artisan test`) |
 | **Course brief** | `hr-system/hr-system/public/logo/IT 341 Final Project 1S2025-2026 1.docx`. **Deliberately left untracked**: never commit it, because `public/` is served to the web |
 | **Estimated grade vs. brief** | About 83–90%, if the defense goes well (see section 5) |
 
@@ -28,7 +28,7 @@ Read this first when picking the project up. It says where things are, what's do
 cd C:\laragon\www\HR_Management\final-project-Leyeft-1\hr-system\hr-system
 php artisan serve          # → http://127.0.0.1:8000
 npm run dev                # second terminal, only while editing React (or: npm run build)
-php artisan test           # 184 tests, SQLite in memory, ~1 min
+php artisan test           # 189 tests, SQLite in memory, ~1 min
 ```
 
 - **Database:** MySQL `hr_system` (Laragon, root, no password). All migrations have run locally.
@@ -83,7 +83,9 @@ The SPA rebuild was done in phases, after the teacher rejected Inertia on 2026-1
 | 7a | Docs: README, Postman collection, TESTING.md, DEPLOYMENT.md, HOW_IT_WORKS.md; Admin vs HR (`EmployeePolicy`); API tokens | ✅ |
 | 7b | Deployed to Railway | ✅ |
 
-**Features added after the rebuild (2026-11-08/09):**
+**Features added after the rebuild (2026-11-08/09, 2026-11-15):**
+- **HR only sees leave once the Head approves** (2026-11-15, user's request, bug B28). A request waiting for the Head is seen only by the owner and their Head. New column `leave_requests.sent_to_hr_at`, stamped automatically in `LeaveRequest::booted()` when a request first becomes `pending_hr` or `approved`. All Leave and its CSV/PDF use `reachedHr()`, so Head-rejected requests never appear there. The employee's page and PDF use `decidedByHead()` (everything but `pending_head`), so the record stays complete. The HR dashboard and status filter dropped `pending_head`. The activity log still records everything (user agreed: the audit trail stays complete). Notifications were already Head-first.
+- **Name, email and photo are HR-only** (2026-11-15, user's request, bug B27). The Profile page is read-only apart from the Change password link. `PUT /api/profile` and `/api/profile/avatar` were removed. HR/Admin change name and email with the normal employee edit (a changed email clears `email_verified_at`), and photos via `POST`/`DELETE /api/employees/{id}/avatar` (`EmployeeAvatarController`, `manage` policy, so only an Admin changes an Admin's photo). The UI is `components/EmployeePhoto.jsx` on the employee's page.
 - **Change password page:** `/profile/password` (`pages/ChangePassword.jsx`); Profile only links to it.
 - **Salary:** monthly base salary (THB) on each employee (`employees.salary`, nullable). Seen by Admin, HR and the person themselves; **Heads don't see it** (user's choice). `EmployeeResource` leaves the key out for anyone else, checked per employee through `EmployeePolicy::viewSalary`. Changed only by Admin/HR via `editSalary`: never your own, and HR can't change an Admin's. It is in the Employees CSV (reports are Admin/HR only) but not in the PDF. DemoSeeder fills empty demo salaries. Changes appear in the activity log with old and new values (Admin/HR only). This is not full payroll: no tax, deductions or payslips.
 - **Dark mode:** a Light / Dark / System switch in the user menu (and the phone menu). The choice is saved **per user** in the browser by `store/themeSlice.js` (`localStorage` key `crewly-theme:<userId>`, plus `crewly-theme` for the one in use now). Signed out, it follows the device. It works by setting `data-theme="dark"` on `<html>`; `app.css` holds a second set of colour values for it. An inline script in `spa.blade.php` applies the choice before the page paints, so there is no flash.
@@ -125,7 +127,7 @@ The SPA rebuild was done in phases, after the teacher rejected Inertia on 2026-1
 - **Dark mode:** done (2026-11-09). The user has looked at it locally; still worth a full pass of every page.
 - **Online Testing doc** (claude.ai artifact from an early session): **outdated**. TESTING.md in the repo is current.
 - **HR/Admin as Heads** (user, 2026-11-12, added to the README's "Future development"): a real HR Manager can't be modelled today. Plan: drop the HR/Admin-can't-be-Head rule (`EmployeeService::ensureHeadIsEmployeeRole`, the rank lock in `EmployeeForm.jsx`, `test_hr_cannot_also_be_head`), and instead block the same person from giving both the Head and HR approval on one request. Not built yet.
-- **HR "Reset password" button** for an employee (HR sets a temporary password), for people who lost access to their email. Suggested, not requested yet.
+- **Password reset request via HR** (user, 2026-11-14, planned, parked as "a little too big" for now): a "Ask HR to reset it" link on the login page creates a request; HR/Admin get a bell notification and a Password requests page; HR verifies the person and clicks Reset, which shows a system-generated temporary password once; the account gets `must_change_password`, and middleware forces `/profile/password` on the next sign-in. Same Admin-only rule for Admin accounts; logged without the password. Open decisions: who picks the temp password (system recommended), email-only identifier, keep the email link, expiry (skip). Includes the HR "Reset password" button on the employee page.
 
 ---
 
@@ -147,6 +149,8 @@ The SPA rebuild was done in phases, after the teacher rejected Inertia on 2026-1
 - **DemoSeeder runs only on an empty database** (no accounts). Railway's Pre-Deploy still runs `db:seed` on every deploy, so the seeder must never change existing data. Don't reintroduce `firstOrCreate`-style top-ups.
 - **Theme** is per user on each browser (localStorage), not stored on the server. Signed out, it follows the device.
 - **Change password** lives on its own page (`/profile/password`), linked from Profile (user's request: not on the Profile page itself).
+- **Leave visibility** (user, 2026-11-15): request → Head; Head says no → rejected right there; Head says yes → HR. A Head's own leave goes straight to HR (user confirmed). HR/Admin never see a request still waiting for the Head; employees always see all their own requests in My Leave. Mass `->update(['status' => ...])` skips the model's `saving` hook, so set `sent_to_hr_at` yourself if you ever do that.
+- **People can't edit their own name, email or photo** (user's choice, 2026-11-15); only HR/Admin can, from the Employees page. Everyone can still change their own password.
 - **Pushing:** push to `personal` (`Re_HR_Management`). Ask the user before pushing. Never push to `origin` (Classroom) without the user asking.
 - **Tooling notes for the next session:**
   - The `gh` CLI isn't installed.
