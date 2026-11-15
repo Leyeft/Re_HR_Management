@@ -12,7 +12,7 @@ import Pagination from '../../components/Pagination';
 import ReasonModal from '../../components/ReasonModal';
 import Spinner, { PageLoader } from '../../components/Spinner';
 import { fetchDepartments } from '../../store/departmentsSlice';
-import { approveAsHr, fetchAllLeave, rejectAsHr } from '../../store/leaveSlice';
+import { approveAsHr, approveCancelAsHr, fetchAllLeave, rejectAsHr, rejectCancelAsHr } from '../../store/leaveSlice';
 import { toastError, toastSuccess } from '../../store/toastSlice';
 
 const FILTERS = ['search', 'department', 'status', 'type', 'from', 'to'];
@@ -20,7 +20,8 @@ const EMPTY = Object.fromEntries(FILTERS.map((k) => [k, '']));
 
 /**
  * /hr/leave — every leave request (HR/Admin). Filters live in the URL and run on
- * the server; requests waiting for HR come first. The CSV/PDF export uses the
+ * the server; requests waiting for HR come first. Requests the Head didn't answer by the
+ * day before the leave show up here as "Overdue", and HR can decide them. The CSV/PDF export uses the
  * same filters, so the file matches the screen.
  */
 export default function AllLeave() {
@@ -53,7 +54,7 @@ export default function AllLeave() {
     const approve = async (leave) => {
         setBusyId(leave.id);
         try {
-            const res = await dispatch(approveAsHr(leave.id)).unwrap();
+            const res = await dispatch((hrDecidesCancel(leave) ? approveCancelAsHr : approveAsHr)(leave.id)).unwrap();
             dispatch(toastSuccess(`${leave.employee?.user?.name}: ${res.message}`));
         } catch (e) {
             dispatch(toastError(e.message));
@@ -92,6 +93,7 @@ export default function AllLeave() {
                     Status
                     <SelectInput className={field} value={values.status} onChange={set('status')}>
                         <option value="">All</option>
+                        <option value="pending_head">Overdue at Head</option>
                         <option value="pending_hr">Awaiting HR</option>
                         <option value="approved">Approved</option>
                         <option value="rejected">Rejected</option>
@@ -149,7 +151,7 @@ export default function AllLeave() {
                             </thead>
                             <tbody>
                                 {items.map((leave) => (
-                                    <tr key={leave.id} className={`border-t border-line align-top ${leave.status === 'pending_hr' ? 'bg-info-bg' : ''}`}>
+                                    <tr key={leave.id} className={`border-t border-line align-top ${hrDecidesCancel(leave) ? 'bg-warning-bg' : canSignOff(leave) ? 'bg-info-bg' : ''}`}>
                                         <td className="p-3">
                                             <button type="button" onClick={() => setViewing(leave.employee)} className="font-medium text-primary-text hover:underline">
                                                 {leave.employee?.user?.name}
@@ -161,7 +163,7 @@ export default function AllLeave() {
                                         <td className="p-3 text-right tabular-nums">{leave.days}</td>
                                         <td className="p-3"><LeaveStatus leave={leave} /></td>
                                         <td className="whitespace-nowrap p-3 text-right">
-                                            {leave.status === 'pending_hr' ? (
+                                            {canSignOff(leave) || hrDecidesCancel(leave) ? (
                                                 <>
                                                     <button
                                                         type="button"
@@ -169,10 +171,10 @@ export default function AllLeave() {
                                                         disabled={busyId === leave.id}
                                                         className="me-2 rounded-md bg-success px-3 py-1.5 text-on-status hover:opacity-90 disabled:opacity-50"
                                                     >
-                                                        {busyId === leave.id ? '…' : 'Approve'}
+                                                        {busyId === leave.id ? '…' : hrDecidesCancel(leave) ? 'Approve cancellation' : 'Approve'}
                                                     </button>
                                                     <button type="button" onClick={() => setRejecting(leave)} className="rounded-md border border-danger px-3 py-1.5 text-danger hover:bg-danger-bg">
-                                                        Reject
+                                                        {hrDecidesCancel(leave) ? 'Refuse' : 'Reject'}
                                                     </button>
                                                 </>
                                             ) : (
@@ -200,17 +202,34 @@ export default function AllLeave() {
             <EmployeeDetailsModal employee={viewing} onClose={() => setViewing(null)} />
             <ReasonModal
                 show={!!rejecting}
-                title={`Reject ${rejecting?.employee?.user?.name ?? ''}'s request?`}
+                title={
+                    rejecting && hrDecidesCancel(rejecting)
+                        ? `Refuse ${rejecting.employee?.user?.name ?? ''}'s cancellation? The leave will stand.`
+                        : `Reject ${rejecting?.employee?.user?.name ?? ''}'s request?`
+                }
                 description={rejecting && `${rejecting.start_date} → ${rejecting.end_date} (${rejecting.days} working day${rejecting.days === 1 ? '' : 's'}).`}
                 label="Reason (shown to the employee)"
-                confirmLabel="Reject request"
+                confirmLabel={rejecting && hrDecidesCancel(rejecting) ? 'Refuse cancellation' : 'Reject request'}
                 errorField="rejection_reason"
                 onClose={() => setRejecting(null)}
                 onConfirm={async (reason) => {
-                    const res = await dispatch(rejectAsHr({ id: rejecting.id, reason })).unwrap();
+                    const thunk = hrDecidesCancel(rejecting) ? rejectCancelAsHr : rejectAsHr;
+                    const res = await dispatch(thunk({ id: rejecting.id, reason })).unwrap();
                     dispatch(toastSuccess(res.message));
                 }}
             />
         </Page>
     );
+}
+
+// HR signs off requests waiting for HR (unless the employee has asked to cancel: that is
+// decided first), and requests the Head didn't answer in time (escalated).
+function canSignOff(leave) {
+    return (leave.status === 'pending_hr' && !leave.cancel_pending) || (leave.status === 'pending_head' && leave.escalated);
+}
+
+// HR decides cancellations of a Head's own leave, in a department with no Head, or ones the
+// Head didn't answer in time.
+function hrDecidesCancel(leave) {
+    return leave.cancel_pending && (leave.cancel_approver === 'hr' || leave.escalated);
 }

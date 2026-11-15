@@ -68,7 +68,13 @@ class LeaveRequestController extends Controller
     {
         $leave = $this->leave->cancel($request->user(), $leave, $request->validated('cancellation_reason'));
 
-        return (new LeaveRequestResource($leave))->additional(['message' => 'Leave request cancelled.']);
+        $message = match (true) {
+            $leave->status === 'cancelled' => 'Leave request cancelled.',
+            $leave->cancelApprover() === 'head' => 'Cancellation sent to your Head of Department for approval.',
+            default => 'Cancellation sent to HR for approval.',
+        };
+
+        return (new LeaveRequestResource($leave))->additional(['message' => $message]);
     }
 
     // Admin/HR accounts without an employee record have no personal leave.

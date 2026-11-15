@@ -11,6 +11,7 @@ import { logout, sessionEnded } from './authSlice';
  *   all       – every request, filtered (HR/Admin)
  *
  * Status flow: pending_head → pending_hr → approved  (rejected at either step; cancelled by the owner)
+ * Cancelling leave someone already approved waits for the Head (or HR): cancel_pending.
  */
 
 /* ----- My leave ----- */
@@ -26,12 +27,18 @@ export const fetchDeptHistory = apiThunk('leave/fetchDeptHistory', async (params
 export const approveAsHead = apiThunk('leave/approveAsHead', async (id) => (await api.post(`/approvals/${id}/approve`)).data);
 export const rejectAsHead = apiThunk('leave/rejectAsHead', async ({ id, reason }) =>
     (await api.post(`/approvals/${id}/reject`, { rejection_reason: reason })).data);
+export const approveCancelAsHead = apiThunk('leave/approveCancelAsHead', async (id) => (await api.post(`/approvals/${id}/cancellation/approve`)).data);
+export const rejectCancelAsHead = apiThunk('leave/rejectCancelAsHead', async ({ id, reason }) =>
+    (await api.post(`/approvals/${id}/cancellation/reject`, { rejection_reason: reason })).data);
 
 /* ----- HR / Admin ----- */
 export const fetchAllLeave = apiThunk('leave/fetchAll', async (params) => (await api.get('/hr/leave-requests', { params })).data);
 export const approveAsHr = apiThunk('leave/approveAsHr', async (id) => (await api.post(`/hr/leave-requests/${id}/approve`)).data);
 export const rejectAsHr = apiThunk('leave/rejectAsHr', async ({ id, reason }) =>
     (await api.post(`/hr/leave-requests/${id}/reject`, { rejection_reason: reason })).data);
+export const approveCancelAsHr = apiThunk('leave/approveCancelAsHr', async (id) => (await api.post(`/hr/leave-requests/${id}/cancellation/approve`)).data);
+export const rejectCancelAsHr = apiThunk('leave/rejectCancelAsHr', async ({ id, reason }) =>
+    (await api.post(`/hr/leave-requests/${id}/cancellation/reject`, { rejection_reason: reason })).data);
 
 const emptyList = { items: [], meta: null, status: 'idle', error: null };
 const initialState = {
@@ -81,17 +88,20 @@ const leaveSlice = createSlice({
                 state.summary = { data: payload, status: 'succeeded' };
             })
             .addCase(cancelLeave.fulfilled, (state, { payload }) => replaceIn(state.mine, payload.data))
-            // A decided request leaves the Head's "waiting" list.
-            .addCase(approveAsHead.fulfilled, (state, { payload }) => {
-                state.approvals.items = state.approvals.items.filter((l) => l.id !== payload.data.id);
-                if (state.approvals.meta) state.approvals.meta.total -= 1;
-            })
-            .addCase(rejectAsHead.fulfilled, (state, { payload }) => {
-                state.approvals.items = state.approvals.items.filter((l) => l.id !== payload.data.id);
-                if (state.approvals.meta) state.approvals.meta.total -= 1;
-            })
             .addCase(approveAsHr.fulfilled, (state, { payload }) => replaceIn(state.all, payload.data))
             .addCase(rejectAsHr.fulfilled, (state, { payload }) => replaceIn(state.all, payload.data))
+            .addCase(approveCancelAsHr.fulfilled, (state, { payload }) => replaceIn(state.all, payload.data))
+            .addCase(rejectCancelAsHr.fulfilled, (state, { payload }) => replaceIn(state.all, payload.data));
+
+        // A decided request (or cancellation) leaves the Head's "waiting" list.
+        [approveAsHead, rejectAsHead, approveCancelAsHead, rejectCancelAsHead].forEach((thunk) =>
+            builder.addCase(thunk.fulfilled, (state, { payload }) => {
+                state.approvals.items = state.approvals.items.filter((l) => l.id !== payload.data.id);
+                if (state.approvals.meta) state.approvals.meta.total -= 1;
+            }),
+        );
+
+        builder
             .addCase(logout.fulfilled, () => initialState)
             .addCase(sessionEnded, () => initialState);
     },

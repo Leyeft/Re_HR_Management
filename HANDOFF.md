@@ -14,7 +14,7 @@ Read this first when picking the project up. It says where things are, what's do
 | **Code** | `hr-system/hr-system/` inside this repo |
 | **Repo / branch** | `github.com/Leyeft/Re_HR_Management`, branch **`main`** (git remote `personal`). Local `main` tracks `personal/main`. `react-frontend` is an old branch, identical to an earlier `main`. **The user wants it kept: don't touch or delete it** |
 | **Live site** | **https://rehrmanagement-production.up.railway.app** (Railway). It redeploys automatically on every push to `main` |
-| **Tests** | **189 passing**: 31 unit + 158 API feature tests (`php artisan test`) |
+| **Tests** | **206 passing**: 31 unit + 175 API feature tests (`php artisan test`) |
 | **Course brief** | `hr-system/hr-system/public/logo/IT 341 Final Project 1S2025-2026 1.docx`. **Deliberately left untracked**: never commit it, because `public/` is served to the web |
 | **Estimated grade vs. brief** | About 83–90%, if the defense goes well (see section 5) |
 
@@ -28,7 +28,7 @@ Read this first when picking the project up. It says where things are, what's do
 cd C:\laragon\www\HR_Management\final-project-Leyeft-1\hr-system\hr-system
 php artisan serve          # → http://127.0.0.1:8000
 npm run dev                # second terminal, only while editing React (or: npm run build)
-php artisan test           # 189 tests, SQLite in memory, ~1 min
+php artisan test           # 206 tests, SQLite in memory, ~1 min
 ```
 
 - **Database:** MySQL `hr_system` (Laragon, root, no password). All migrations have run locally.
@@ -84,6 +84,8 @@ The SPA rebuild was done in phases, after the teacher rejected Inertia on 2026-1
 | 7b | Deployed to Railway | ✅ |
 
 **Features added after the rebuild (2026-11-08/09, 2026-11-15):**
+- **Overdue leave goes to HR** (2026-11-15, user's request, bug B30). If the Head hasn't answered a request (`pending_head`) or a cancellation they decide by the last working day before the leave (`LeaveRequest::escalationDeadline()`, skips weekends and holidays), `LeaveEscalation::run()` sets `escalated_at`, notifies HR (`escalated`) and warns the Head (`overdue_head`, professional wording, user approved). HR can then decide it from All Leave ("Overdue" tag, "Overdue at Head" filter). The Head can still decide too, and whoever acts first wins. **No scheduler** (user chose this): the `EscalateOverdueLeave` API middleware runs the check on the first request of each day (`Cache::add` per date), and a day with no visitors is caught up the next day. `php artisan leave:escalate` runs it by hand. For a real Railway cron later, set `LEAVE_AUTO_ESCALATE=false` and schedule that command.
+- **Cancelling approved leave needs approval** (2026-11-15, user's request, bug B29). Nobody approved it yet → withdrawn at once (whoever was due to act is told). Already approved by the Head → the Head approves or refuses the cancellation in Approvals ("Cancellation" rows); on approval the employee and HR are told ("approved by Head X"). A Head's own leave or a department with no Head → HR decides in All Leave. Approved leave can't be cancelled once it starts, except sick leave (any time, same approval). While pending, the leave keeps its status and still counts, and HR can't sign it off. Columns `cancel_requested_at`, `cancel_decided_by`, `cancel_decided_at`, `cancel_rejection_reason`; logic in `LeaveRequest` (`isUnapproved`, `canBeCancelled`, `cancelApprover`, `isCancelPending`) and `LeaveService` (`cancel`, `approveCancel`, `rejectCancel`). The Postman collection doesn't have the new cancellation endpoints yet.
 - **HR only sees leave once the Head approves** (2026-11-15, user's request, bug B28). A request waiting for the Head is seen only by the owner and their Head. New column `leave_requests.sent_to_hr_at`, stamped automatically in `LeaveRequest::booted()` when a request first becomes `pending_hr` or `approved`. All Leave and its CSV/PDF use `reachedHr()`, so Head-rejected requests never appear there. The employee's page and PDF use `decidedByHead()` (everything but `pending_head`), so the record stays complete. The HR dashboard and status filter dropped `pending_head`. The activity log still records everything (user agreed: the audit trail stays complete). Notifications were already Head-first.
 - **Name, email and photo are HR-only** (2026-11-15, user's request, bug B27). The Profile page is read-only apart from the Change password link. `PUT /api/profile` and `/api/profile/avatar` were removed. HR/Admin change name and email with the normal employee edit (a changed email clears `email_verified_at`), and photos via `POST`/`DELETE /api/employees/{id}/avatar` (`EmployeeAvatarController`, `manage` policy, so only an Admin changes an Admin's photo). The UI is `components/EmployeePhoto.jsx` on the employee's page.
 - **Change password page:** `/profile/password` (`pages/ChangePassword.jsx`); Profile only links to it.

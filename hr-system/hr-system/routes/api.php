@@ -73,6 +73,9 @@ Route::name('api.')->group(function () {
             Route::get('history', [ApprovalController::class, 'history']);
             Route::post('{leave}/approve', [ApprovalController::class, 'approve']);
             Route::post('{leave}/reject', [ApprovalController::class, 'reject']);
+            // An employee asked to cancel leave that was already approved
+            Route::post('{leave}/cancellation/approve', [ApprovalController::class, 'approveCancel']);
+            Route::post('{leave}/cancellation/reject', [ApprovalController::class, 'rejectCancel']);
         });
 
         /* ---------- Admin & HR ---------- */
@@ -81,6 +84,9 @@ Route::name('api.')->group(function () {
             Route::get('hr/leave-requests', [HrLeaveController::class, 'index']);
             Route::post('hr/leave-requests/{leave}/approve', [HrLeaveController::class, 'approve']);
             Route::post('hr/leave-requests/{leave}/reject', [HrLeaveController::class, 'reject']);
+            // Cancellations of a Head's own leave, or in a department with no Head
+            Route::post('hr/leave-requests/{leave}/cancellation/approve', [HrLeaveController::class, 'approveCancel']);
+            Route::post('hr/leave-requests/{leave}/cancellation/reject', [HrLeaveController::class, 'rejectCancel']);
 
             Route::apiResource('departments', DepartmentController::class);
             Route::post('departments/{department}/restore', [DepartmentController::class, 'restore'])->withTrashed();

@@ -118,7 +118,7 @@ class ReportTest extends TestCase
 
         $rows = $this->csvRows($this->actingAs($this->hr())->get('/reports/leave.csv')->assertOk());
         $this->assertCount(2, $rows); // header + the approved one
-        $this->getJson('/reports/leave.csv?status=pending_head')->assertStatus(422);
+        $this->assertCount(1, $this->csvRows($this->get('/reports/leave.csv?status=pending_head')->assertOk())); // header only: not escalated
     }
 
     public function test_all_leave_page_applies_the_same_filters(): void

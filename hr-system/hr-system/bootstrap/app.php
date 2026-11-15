@@ -36,6 +36,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // session cookie (with CSRF protection), not with tokens stored in the browser.
         $middleware->statefulApi();
 
+        // Once a day (first API request), pass leave the Head hasn't answered in time to HR.
+        $middleware->api(append: [
+            \App\Http\Middleware\EscalateOverdueLeave::class,
+        ]);
+
         $middleware->alias([
             // role:admin,hr — the signed-in user must have one of these system roles.
             'role' => \App\Http\Middleware\EnsureRole::class,

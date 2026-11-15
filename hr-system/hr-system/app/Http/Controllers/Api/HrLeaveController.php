@@ -21,14 +21,15 @@ class HrLeaveController extends Controller
     }
 
     // GET /api/hr/leave-requests?search=&department=&status=&type=&from=&to=&per_page=
-    // Only requests that reached HR (a Head approved them, or they skipped the Head).
+    // Only requests that reached HR (a Head approved them, they skipped the Head, or the Head
+    // didn't answer by the day before the leave and it was escalated).
     // Requests waiting on HR come first, then newest first.
     public function index(LeaveFilterRequest $request): AnonymousResourceCollection
     {
         $leaves = LeaveRequest::with(['employee.user', 'employee.department', 'headApprover', 'hrApprover'])
             ->reachedHr()
             ->filter($request->validated())
-            ->orderByRaw("CASE WHEN status = 'pending_hr' THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE WHEN status = 'pending_hr' OR (status = 'pending_head' AND escalated_at IS NOT NULL) THEN 0 ELSE 1 END")
             ->latest()
             ->paginate($request->integer('per_page', 10))
             ->withQueryString()
@@ -55,5 +56,22 @@ class HrLeaveController extends Controller
         $leave = $this->leave->hrReject($request->user(), $leave, $request->validated('rejection_reason'));
 
         return (new LeaveRequestResource($leave))->additional(['message' => 'Leave rejected.']);
+    }
+
+    // POST /api/hr/leave-requests/{leave}/cancellation/approve — for a Head's own leave or a
+    // department with no Head (otherwise the Head decides).
+    public function approveCancel(Request $request, LeaveRequest $leave): LeaveRequestResource
+    {
+        $leave = $this->leave->approveCancel($request->user(), $leave, 'hr');
+
+        return (new LeaveRequestResource($leave))->additional(['message' => 'Cancellation approved.']);
+    }
+
+    // POST /api/hr/leave-requests/{leave}/cancellation/reject
+    public function rejectCancel(RejectLeaveRequest $request, LeaveRequest $leave): LeaveRequestResource
+    {
+        $leave = $this->leave->rejectCancel($request->user(), $leave, 'hr', $request->validated('rejection_reason'));
+
+        return (new LeaveRequestResource($leave))->additional(['message' => 'Cancellation refused. The leave still stands.']);
     }
 }

@@ -12,7 +12,6 @@ import { PageLoader } from '../../components/Spinner';
 import { cancelLeave, fetchMyLeave, fetchMySummary } from '../../store/leaveSlice';
 import { toastSuccess } from '../../store/toastSlice';
 
-const CANCELLABLE = ['pending_head', 'pending_hr', 'approved'];
 
 // /leave — my balance and my requests (filter by status, paged, cancel with a reason).
 export default function MyLeave() {
@@ -89,7 +88,8 @@ export default function MyLeave() {
                                         <td className="p-3">{leave.reason}</td>
                                         <td className="p-3"><LeaveStatus leave={leave} /></td>
                                         <td className="p-3 text-right">
-                                            {CANCELLABLE.includes(leave.status) ? (
+                                            {/* The server decides (approved leave can't be cancelled once it starts, except sick leave). */}
+                                            {leave.can_cancel ? (
                                                 <button type="button" onClick={() => setCancelling(leave)} className="text-danger hover:underline">
                                                     Cancel
                                                 </button>
@@ -118,7 +118,11 @@ export default function MyLeave() {
             <ReasonModal
                 show={!!cancelling}
                 title="Cancel this leave request?"
-                description={cancelling && `${cancelling.start_date} → ${cancelling.end_date} (${cancelling.days} working day${cancelling.days === 1 ? '' : 's'}).`}
+                description={
+                    cancelling &&
+                    `${cancelling.start_date} → ${cancelling.end_date} (${cancelling.days} working day${cancelling.days === 1 ? '' : 's'}).` +
+                        (needsApproval(cancelling) ? ' This leave is already approved, so the cancellation must be approved too. Until then the leave stands.' : '')
+                }
                 label="Why are you cancelling?"
                 confirmLabel="Cancel request"
                 cancelLabel="Keep it"
@@ -132,4 +136,9 @@ export default function MyLeave() {
             />
         </Page>
     );
+}
+
+// Someone already said yes (the Head, or HR for leave that skipped the Head), so cancelling needs approval.
+function needsApproval(leave) {
+    return leave.status === 'approved' || (leave.status === 'pending_hr' && !!leave.head_approved_at);
 }

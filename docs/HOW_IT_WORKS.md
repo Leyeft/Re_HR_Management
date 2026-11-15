@@ -59,6 +59,7 @@ Browser (React SPA)                                   Laravel
 | Middleware setup, **JSON error format**, trusted proxies | `bootstrap/app.php` |
 | Sign-in, sign-out, API tokens, "who am I", passwords | `Controllers/Api/AuthController.php` |
 | Leave rules (submit, approve, reject, cancel, notifications) | `Services/LeaveService.php` |
+| Passing overdue leave to HR (daily check) | `Services/LeaveEscalation.php`, `Http/Middleware/EscalateOverdueLeave.php` |
 | Staff rules (create, update, delete, restore, last Admin/HR/Head) | `Services/EmployeeService.php` |
 | Holiday Excel/CSV import | `Services/HolidayImportService.php` |
 | Allowance, rollover, leave balance | `Models/Employee.php` (sections 4 and 6) |
@@ -145,7 +146,19 @@ All rules are in `LeaveService` (see section 3), and the statuses are listed at 
 | Head rejects | `POST /api/approvals/{id}/reject` | `headReject()` | `rejected`, and the employee is notified |
 | HR approves | `POST /api/hr/leave-requests/{id}/approve` | `hrApprove()` | `approved`, and the employee is notified |
 | HR rejects | `…/reject` | `hrReject()` | `rejected`, and the employee is notified |
-| Owner cancels | `POST /api/leave-requests/{id}/cancel` | `cancel()` | `cancelled`, and whoever was due to act is notified |
+| Owner cancels, nobody approved it yet | `POST /api/leave-requests/{id}/cancel` | `cancel()` | `cancelled`, and whoever was due to act is notified |
+| Owner cancels approved leave | same | `cancel()` | status unchanged; `cancel_requested_at` set; the Head (or HR) is notified |
+| Head approves the cancellation | `POST /api/approvals/{id}/cancellation/approve` | `approveCancel(…, 'head')` | `cancelled`; the employee and HR are notified |
+| Head refuses it | `POST /api/approvals/{id}/cancellation/reject` | `rejectCancel(…, 'head', reason)` | status unchanged; the employee sees the reason |
+| HR decides (a Head's own leave, or no Head) | `POST /api/hr/leave-requests/{id}/cancellation/approve` or `/reject` | `approveCancel` / `rejectCancel(…, 'hr')` | as above; HR isn't told twice |
+| Head hasn't answered by the day before the leave | (daily check, no endpoint) | `LeaveEscalation::run()` | status unchanged; `escalated_at` set; HR is notified (`escalated`), the Head is warned (`overdue_head`) |
+| HR decides an escalated request or cancellation | the HR endpoints above | `hrApprove` / `hrReject`, or `approveCancel` / `rejectCancel(…, 'hr')` | as above; the Head can still decide until HR does |
+
+**Cancelling** (`Models/LeaveRequest.php`): `isUnapproved()` (waiting for the Head, or waiting for HR after skipping the Head) means it's withdrawn at once. Otherwise `canBeCancelled()` refuses leave that has started (except sick leave), and `cancelApprover()` picks `head` or `hr` (HR when the owner is a Head or the department has no Head). A pending cancellation is `cancel_requested_at` set and `cancel_decided_at` empty (`isCancelPending()`). While it's pending, HR can't sign off the request (`cancel_pending` error), and the leave still counts against the balance.
+
+**Overdue** (`Services/LeaveEscalation.php`, `Http/Middleware/EscalateOverdueLeave.php`): a request is waiting for the Head when it is `pending_head`, or a cancellation the Head decides is pending (`isWaitingForHead()`). Its deadline is the last working day before `start_date`, skipping weekends and holidays (`escalationDeadline()`). From that day on, `LeaveEscalation::run()` stamps `escalated_at`, notifies HR/Admin and warns the department's Heads. Each request is escalated once. Asking to cancel again clears `escalated_at`, because it's a new question for the Head. `isEscalated()` (stamped and still waiting) lets HR through `ensureHrCanAct()` and `ensureCanDecideCancel()`, and `reachedHr()` includes escalated requests, so they show in All Leave and its export.
+
+There is **no scheduler**. The `EscalateOverdueLeave` middleware (on every API route, see `bootstrap/app.php`) runs the check on the first request of each day. `Cache::add('leave-escalation:<date>')` only succeeds once per day, so every later request skips it. A day with no visitors is caught up the next day, because the check looks for everything overdue. `php artisan leave:escalate` (`routes/console.php`) runs the same check by hand. To move to a real scheduler, set `LEAVE_AUTO_ESCALATE=false` and schedule that command.
 
 ### Allowance and rollover (`Models/Employee.php`, section 4)
 - `yearsOfService()` counts whole years since `date_hired`.

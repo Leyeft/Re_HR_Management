@@ -17,6 +17,12 @@ use Illuminate\Support\Facades\Notification;
  *
  * Status flow: pending_head → pending_hr → approved
  *              (rejected at either step; cancelled by the owner while live)
+ *
+ * Cancelling: withdrawn at once while nobody has approved it; otherwise the cancellation
+ * needs the Head's approval (HR's for a Head's own leave or a department with no Head).
+ *
+ * Overdue: what the Head hasn't answered by the day before the leave is escalated to HR
+ * (App\Services\LeaveEscalation); from then on HR may decide it as well as the Head.
  */
 class LeaveService
 {
@@ -196,14 +202,21 @@ class LeaveService
             abort(403);
         }
 
-        // HR can only act once the Head has approved (or the request skipped the Head).
-        if ($leave->status !== 'pending_hr') {
+        // HR can only act once the Head has approved (or the request skipped the Head), or when
+        // the Head didn't answer in time and it was passed to HR.
+        if ($leave->status !== 'pending_hr' && ! ($leave->status === 'pending_head' && $leave->isEscalated())) {
             abort(403);
+        }
+
+        if ($leave->isCancelPending()) {
+            throw new BusinessRuleException('The employee asked to cancel this request. It can\'t be decided until the cancellation is.', 'cancel_pending');
         }
     }
 
-    /* ===== Cancel (owner only) ===== */
+    /* ===== Cancel ===== */
 
+    // The owner cancels. Nobody approved it yet → withdrawn at once and whoever was due to act
+    // is told. Already approved by someone → the cancellation waits for the Head (or HR).
     public function cancel(User $user, LeaveRequest $leave, string $reason): LeaveRequest
     {
         if (! $user->employee || $leave->employee_id !== $user->employee->id) {
@@ -214,18 +227,109 @@ class LeaveService
             throw new BusinessRuleException('This request can no longer be cancelled.', 'wrong_stage');
         }
 
-        $wasStatus = $leave->status;
-        $leave->update(['status' => 'cancelled', 'cancellation_reason' => $reason]);
+        if ($leave->isCancelPending()) {
+            throw new BusinessRuleException('You have already asked to cancel this request. Wait for the decision.', 'cancel_pending');
+        }
 
-        // The Head if it was waiting for them; otherwise HR (pending or already approved).
+        if ($leave->isUnapproved()) {
+            $wasStatus = $leave->status;
+            $leave->update(['status' => 'cancelled', 'cancellation_reason' => $reason]);
+
+            $this->notify(
+                $wasStatus === 'pending_head' ? $this->headsOf($leave->department_id, $user) : $this->hrStaff($user),
+                $leave,
+                'cancelled',
+                $user,
+            );
+
+            return $leave;
+        }
+
+        if (! $leave->canBeCancelled()) {
+            throw new BusinessRuleException('This leave has already started, so it can\'t be cancelled. Ask HR if something is wrong.', 'leave_started');
+        }
+
+        $leave->update([
+            'cancellation_reason' => $reason,
+            'cancel_requested_at' => now(),
+            'escalated_at' => null, // a new question for the Head, with its own deadline
+            'cancel_decided_by' => null,
+            'cancel_decided_at' => null,
+            'cancel_rejection_reason' => null,
+        ]);
+
         $this->notify(
-            $wasStatus === 'pending_head' ? $this->headsOf($leave->department_id, $user) : $this->hrStaff($user),
+            $leave->cancelApprover() === 'head' ? $this->headsOf($leave->department_id, $user) : $this->hrStaff($user),
             $leave,
-            'cancelled',
+            'cancel_requested',
             $user,
         );
 
         return $leave;
+    }
+
+    // $as: 'head' or 'hr' (which page the decision came from). Approving cancels the leave and
+    // frees the days; when a Head approved it, HR is told as well.
+    public function approveCancel(User $actor, LeaveRequest $leave, string $as): LeaveRequest
+    {
+        $this->ensureCanDecideCancel($actor, $leave, $as);
+
+        $leave->update([
+            'status' => 'cancelled',
+            'cancel_decided_by' => $actor->id,
+            'cancel_decided_at' => now(),
+        ]);
+
+        $this->notifyOwner($leave, 'cancel_approved', $actor);
+        if ($as === 'head') {
+            $this->notify($this->hrStaff($actor), $leave, 'cancelled_by_head', $actor);
+        }
+
+        return $leave;
+    }
+
+    // Refusing keeps the leave exactly as it was; the employee sees the reason.
+    public function rejectCancel(User $actor, LeaveRequest $leave, string $as, string $reason): LeaveRequest
+    {
+        $this->ensureCanDecideCancel($actor, $leave, $as);
+
+        $leave->update([
+            'cancel_decided_by' => $actor->id,
+            'cancel_decided_at' => now(),
+            'cancel_rejection_reason' => $reason,
+        ]);
+
+        $this->notifyOwner($leave, 'cancel_rejected', $actor);
+
+        return $leave;
+    }
+
+    private function ensureCanDecideCancel(User $actor, LeaveRequest $leave, string $as): void
+    {
+        // Nobody decides on their own request.
+        if ($actor->employee && $leave->employee_id === $actor->employee->id) {
+            abort(403);
+        }
+
+        $allowed = $as === 'head'
+            ? $actor->employee?->rank === 'head' && $actor->employee->department_id === $leave->department_id
+            : in_array($actor->role, ['hr', 'admin'], true);
+
+        if (! $allowed) {
+            abort(403);
+        }
+
+        if (! $leave->isCancelPending()) {
+            throw new BusinessRuleException('There is no cancellation waiting for a decision on this request.', 'wrong_stage');
+        }
+
+        // Passed to HR because the Head didn't answer in time: HR may decide it too.
+        $hrStepsIn = $as === 'hr' && $leave->isEscalated();
+
+        if ($leave->cancelApprover() !== $as && ! $hrStepsIn) {
+            $who = $leave->cancelApprover() === 'head' ? 'the Head of Department' : 'HR';
+            throw new BusinessRuleException("This cancellation is decided by {$who}.", 'wrong_approver');
+        }
     }
 
     /* ===== Notifications (in-app) ===== */

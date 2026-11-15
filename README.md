@@ -12,7 +12,7 @@ Crewly manages a company's staff, departments and leave. Employees request leave
 | **Live API** | **https://rehrmanagement-production.up.railway.app/api** (same domain; e.g. `/up` is the health check) |
 | **API documentation** | Postman collection in [`docs/postman/`](docs/postman/) (51 endpoints, each with a real example response) |
 | **User guide** | How to use Crewly, every role and every rule: [USER_GUIDE.md](USER_GUIDE.md) |
-| **Tests** | 189 automated tests. See [TESTING.md](TESTING.md) |
+| **Tests** | 206 automated tests. See [TESTING.md](TESTING.md) |
 | **How the code works** | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md): architecture, one request traced through every file, each feature explained, where to change things |
 
 ---
@@ -208,15 +208,19 @@ Each request has a saved example response, recorded from the real API.
 | GET | `/leave-requests` | signed in | My requests (`status`, `type`, `page`) |
 | GET | `/leave-requests/summary` | signed in | My balance by type (`year`) |
 | POST | `/leave-requests` | signed in | Request leave |
-| POST | `/leave-requests/{id}/cancel` | signed in, owner | Cancel, giving a reason |
+| POST | `/leave-requests/{id}/cancel` | signed in, owner | Cancel, giving a reason. Withdrawn at once if nobody approved it yet; otherwise the cancellation waits for the Head (HR for a Head's own leave or a department with no Head). Started leave can't be cancelled, except sick leave |
 | GET | `/holidays` | signed in | Public holidays |
 | **Head of Department** | | | |
 | GET | `/approvals` | Head | Requests waiting for me |
 | GET | `/approvals/history` | Head | All leave in my department |
 | POST | `/approvals/{id}/approve`, `/approvals/{id}/reject` | Head | Step 1 decision (reject needs a reason) |
+| POST | `/approvals/{id}/cancellation/approve`, `/cancellation/reject` | Head | Approve or refuse cancelling approved leave (refuse needs `rejection_reason`); approving tells HR |
 | **HR / Admin** | | | |
 | GET | `/hr/leave-requests` | HR, Admin | All leave that **reached HR** (`search`, `department`, `status` = pending_hr / approved / rejected / cancelled, `type`, `from`, `to`, `page`). Requests waiting for the Head are never listed |
 | POST | `/hr/leave-requests/{id}/approve`, `/{id}/reject` | HR, Admin | Final decision |
+| POST | `/hr/leave-requests/{id}/cancellation/approve`, `/cancellation/reject` | HR, Admin | Approve or refuse a cancellation of a Head's own leave, or in a department with no Head |
+
+**Overdue leave:** if a Head hasn't answered a request or a cancellation by the last working day before the leave, it is passed to HR. HR is notified, the Head is warned, and HR can then use the HR endpoints above (the request shows `"escalated": true`). The app runs this check on the first API request of each day, so no scheduler is needed. `php artisan leave:escalate` runs it by hand, and `LEAVE_AUTO_ESCALATE=false` turns off the automatic run.
 | GET, POST | `/departments` | HR, Admin | List (`search`, `trashed=only`, `per_page=all`) and create |
 | GET, PUT, DELETE | `/departments/{id}` | HR, Admin | Show, update (incl. `parent_id`), soft delete |
 | POST | `/departments/{id}/restore` | HR, Admin | Restore |
@@ -354,6 +358,11 @@ erDiagram
         enum status "pending_head | pending_hr | approved | rejected | cancelled"
         text rejection_reason
         text cancellation_reason
+        timestamp cancel_requested_at
+        bigint cancel_decided_by FK
+        timestamp cancel_decided_at
+        string cancel_rejection_reason
+        timestamp escalated_at
         bigint head_approved_by FK
         timestamp head_approved_at
         timestamp sent_to_hr_at

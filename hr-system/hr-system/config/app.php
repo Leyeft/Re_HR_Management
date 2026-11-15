@@ -127,4 +127,12 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+
+    /*
+    | Leave a Head hasn't answered by the day before it starts is passed to HR once a day,
+    | on the first API request of the day (EscalateOverdueLeave). Set to false if a real
+    | scheduler runs `php artisan leave:escalate` instead.
+    */
+    'leave_auto_escalate' => (bool) env('LEAVE_AUTO_ESCALATE', true),
+
 ];

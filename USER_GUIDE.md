@@ -115,7 +115,7 @@ You submit  →  Head of Department approves  →  HR approves  →  Approved
 
 - You can't request dates that **overlap** another request of yours that is pending or approved. Cancel the old one first.
 - You must give a **reason** (up to 500 characters).
-- You can **cancel** your own request while it's pending **or after it's approved**, with a short reason. The days go back to your balance. Rejected or already cancelled requests can't be cancelled.
+- You can **cancel** your own request, with a short reason. Rejected or already cancelled requests can't be cancelled. See **Cancel a request** below for when the cancellation needs approval.
 - Only you can cancel your own request.
 
 ---
@@ -135,7 +135,25 @@ Open **Dashboard**. It shows your Employee ID, your annual days left (allowance,
 
 ### Cancel a request
 
-In **My Leave**, click **Cancel** on the request and give a reason.
+In **My Leave**, click **Cancel** on the request and give a reason. What happens next depends on whether anyone has approved it yet:
+
+| Your request | What happens |
+| --- | --- |
+| Nobody has approved it yet (Awaiting Head, or a request that went straight to HR) | Cancelled straight away. Whoever was due to decide is told. |
+| Your Head already approved it (Awaiting HR, or Approved) | Your **Head must approve the cancellation**. The request shows **Cancellation awaiting Head**, and your leave still stands until they decide. If they approve, the leave is cancelled, the days go back to your balance, and HR is told. If they refuse, the leave stays and you see their reason. |
+| You're a Head, or your department has no Head | **HR** approves the cancellation instead. |
+
+- Approved leave **can't be cancelled once it has started**. Ask HR if something is wrong.
+- **Sick leave** can be cancelled at any time, but it still needs the approval above.
+- You get a notification when your cancellation is approved or refused.
+- If your Head doesn't answer in time, it is passed to HR (see **If your Head doesn't respond** below).
+
+### If your Head doesn't respond
+
+Your Head must answer a leave request, or a request to cancel approved leave, by **the last working day before the leave starts** (for leave starting on a Monday, that's the Friday before). If they haven't:
+
+- It is **passed to HR**, who can now approve or refuse it. Your request shows **Overdue: Head didn't respond, passed to HR**.
+- Your Head can still decide it until HR does. Whoever acts first decides.
 
 ### Notifications
 
@@ -167,6 +185,9 @@ On the sign-in page, click **Forgot password?** and enter your email. If an acco
 1. Open **Approvals**. It lists requests from your department waiting for you.
 2. Click a name to see that person's details and leave balance.
 3. Click **Approve** to send it on to HR, or **Reject** and give a reason.
+4. Rows marked **Cancellation** (highlighted) are leave you already approved that the employee now wants to cancel, with their reason. Click **Approve cancellation** to cancel it (the days go back to them and HR is told), or **Refuse** with a reason to keep the leave.
+
+**Answer in time.** Decide every request by **the last working day before the leave starts** (the Friday, for leave starting on a Monday). If you don't, it is **passed to HR** and you get a warning notification: "Overdue: passed to HR". The row is marked **Overdue** and you can still decide it until HR does. Overdue requests are recorded in the Activity log.
 
 You can only act on requests from **your own department**. Your own leave goes to HR, not to you.
 
@@ -184,7 +205,17 @@ Heads **can't see salaries**, not even for their own staff.
 
 Open **All Leave**. It lists every request that has **reached HR**: the Head approved it, or it skipped the Head step (a Head's own leave, a department with no Head, sick leave). Search by name, or filter by status, type, department or dates. Requests marked **Awaiting HR** need your decision: **Approve** or **Reject** (with a reason).
 
-Requests still waiting for a Head don't appear anywhere for HR or Admin (not in All Leave, reports, the dashboard or the employee's page), and you aren't notified about them. Requests a Head rejected, or the employee cancelled before the Head decided, never reach All Leave, but they do appear in the employee's leave history and PDF record, so the record stays complete. Every action is still in the **Activity log**.
+Requests still waiting for a Head don't appear anywhere for HR or Admin (not in All Leave, reports, the dashboard or the employee's page), and you aren't notified about them, **unless the Head misses the deadline** (see below). Requests a Head rejected, or the employee cancelled before the Head decided, never reach All Leave, but they do appear in the employee's leave history and PDF record, so the record stays complete. Every action is still in the **Activity log**.
+
+### Overdue requests (the Head didn't respond)
+
+If a Head hasn't answered a leave request, or a request to cancel approved leave, by **the last working day before the leave starts**, it is passed to you:
+
+- You get a bell notification: **"Overdue: Head didn't respond"**, and the Head gets a warning.
+- The request appears at the top of **All Leave**, marked **Overdue: Head didn't respond, passed to HR**. Filter by **Overdue at Head** to see only these.
+- Click **Approve** or **Reject** (or **Approve cancellation** or **Refuse** for a cancellation). The Head can still decide it too, and whoever acts first decides.
+
+The app checks once a day, the first time anyone uses it that day. If nobody uses it on a given day (a weekend, for example), the check runs the next time someone does, and nothing is missed.
 
 ### Employees
 

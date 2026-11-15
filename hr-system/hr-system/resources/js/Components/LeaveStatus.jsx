@@ -15,7 +15,7 @@ const labels = {
 };
 
 // Coloured badge for a leave request's status in the two-step (Head → HR) flow,
-// plus the rejection reason when it was turned down.
+// plus the rejection reason when it was turned down, and where a cancellation stands.
 export default function LeaveStatus({ leave }) {
     return (
         <>
@@ -28,6 +28,12 @@ export default function LeaveStatus({ leave }) {
                 {labels[leave.status] ?? leave.status}
             </span>
 
+            {leave.escalated && (
+                <div className="mt-1 rounded bg-danger-bg px-2 py-0.5 text-xs text-danger">
+                    Overdue: Head didn't respond, passed to HR
+                </div>
+            )}
+
             {leave.status === 'pending_hr' && (
                 <div className="mt-1 text-xs text-muted">Head approved ✓</div>
             )}
@@ -35,6 +41,19 @@ export default function LeaveStatus({ leave }) {
             {leave.status === 'rejected' && leave.rejection_reason && (
                 <div className="mt-1 text-xs text-muted">
                     Reason: {leave.rejection_reason}
+                </div>
+            )}
+
+            {leave.cancel_pending && (
+                <div className="mt-1 rounded bg-warning-bg px-2 py-0.5 text-xs text-warning">
+                    Cancellation awaiting {leave.cancel_approver === 'hr' ? 'HR' : 'Head'}
+                    {leave.cancellation_reason && <span className="block text-muted">“{leave.cancellation_reason}”</span>}
+                </div>
+            )}
+
+            {!leave.cancel_pending && leave.status !== 'cancelled' && leave.cancel_rejection_reason && (
+                <div className="mt-1 text-xs text-muted">
+                    Cancellation refused: {leave.cancel_rejection_reason}
                 </div>
             )}
 

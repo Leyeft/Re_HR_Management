@@ -181,7 +181,7 @@ class LeaveApiTest extends TestCase
         // Waiting for the Head: invisible to HR everywhere.
         Sanctum::actingAs($hr);
         $this->getJson('/api/hr/leave-requests')->assertOk()->assertJsonPath('meta.total', 0);
-        $this->getJson('/api/hr/leave-requests?status=pending_head')->assertStatus(422);
+        $this->getJson('/api/hr/leave-requests?status=pending_head')->assertOk()->assertJsonPath('meta.total', 0); // only escalated ones show
         $this->getJson("/api/employees/{$employee->id}/leave-requests")->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/dashboard')->assertOk()->assertJsonMissingPath('data.leave_by_status.pending_head');
         $this->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('data.unread_count', 0);

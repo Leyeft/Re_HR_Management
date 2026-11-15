@@ -20,6 +20,16 @@ class LeaveRequestResource extends JsonResource
             'status' => $this->status,
             'rejection_reason' => $this->rejection_reason,
             'cancellation_reason' => $this->cancellation_reason,
+            // Cancelling approved leave: waiting for whom (head|hr), and how it was decided.
+            'cancel_pending' => $this->isCancelPending(),
+            'cancel_approver' => $this->isCancelPending() ? $this->cancelApprover() : null,
+            'cancel_requested_at' => $this->cancel_requested_at?->toIso8601String(),
+            'cancel_decided_at' => $this->cancel_decided_at?->toIso8601String(),
+            'cancel_rejection_reason' => $this->cancel_rejection_reason,
+            'can_cancel' => $this->canBeCancelled(),
+            // The Head didn't answer by the day before the leave, so HR may decide it too.
+            'escalated' => $this->isEscalated(),
+            'escalated_at' => $this->escalated_at?->toIso8601String(),
             'department_id' => $this->department_id,
             'employee' => new EmployeeResource($this->whenLoaded('employee')),
             'head_approver' => new UserResource($this->whenLoaded('headApprover')),
