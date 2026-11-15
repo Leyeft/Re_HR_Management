@@ -79,11 +79,18 @@ class EmployeeService
         }
 
         DB::transaction(function () use ($employee, $user, $data) {
-            $user->update([
+            $user->fill([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'role' => $data['role'],
             ]);
+
+            // A new email address has to be verified again.
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = null;
+            }
+
+            $user->save();
 
             $employee->update([
                 'department_id' => $data['department_id'],

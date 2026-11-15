@@ -4,7 +4,7 @@ import LeaveTypeBadge from '@/Components/LeaveTypeBadge';
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import Avatar from '../../components/Avatar';
+import EmployeePhoto from '../../components/EmployeePhoto';
 import DeleteEmployeeModal from '../../components/DeleteEmployeeModal';
 import { formatDateTime } from '../../utils/time';
 import Page, { LoadError } from '../../components/Page';
@@ -50,6 +50,8 @@ export default function EmployeeProfile() {
     }
 
     const u = employee.user;
+    // Only an Admin can change or remove an Admin account.
+    const canManage = u?.role !== 'admin' || can.manage_admins;
 
     return (
         <Page
@@ -60,8 +62,7 @@ export default function EmployeeProfile() {
                     <a href={`/reports/employees/${employee.id}/leave-record.pdf`} className="rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-bg">
                         Download PDF
                     </a>
-                    {/* Only an Admin can change or remove an Admin account. */}
-                    {(u?.role !== 'admin' || can.manage_admins) && (
+                    {canManage && (
                         <>
                             <Link to={`/employees/${employee.id}/edit`} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover">
                                 Edit
@@ -79,7 +80,7 @@ export default function EmployeeProfile() {
             <section className="rounded-lg bg-surface p-6 shadow">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex items-center gap-4">
-                        <Avatar user={u} size="lg" />
+                        <EmployeePhoto employee={employee} canEdit={canManage} />
                         <div>
                             <p className="text-sm text-muted">{u?.email}</p>
                             <p className="mt-1 font-mono text-sm text-muted">ID: {employee.employee_code}</p>

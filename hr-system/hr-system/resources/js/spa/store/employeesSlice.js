@@ -37,7 +37,12 @@ const initialState = {
 const employeesSlice = createSlice({
     name: 'employees',
     initialState,
-    reducers: {},
+    reducers: {
+        // The open employee changed outside a thunk (e.g. HR uploaded a new photo).
+        currentEmployeeUpdated(state, { payload }) {
+            if (state.current.item?.id === payload.id) state.current.item = { ...state.current.item, ...payload };
+        },
+    },
     extraReducers: (builder) => {
         builder
             .addCase(fetchEmployees.pending, (state) => {
@@ -90,5 +95,7 @@ const employeesSlice = createSlice({
             .addCase(sessionEnded, () => initialState);
     },
 });
+
+export const { currentEmployeeUpdated } = employeesSlice.actions;
 
 export default employeesSlice.reducer;

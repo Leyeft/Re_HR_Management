@@ -157,15 +157,22 @@ class AuthApiTest extends TestCase
         ])->assertStatus(422)->assertJsonPath('code', 'validation_error');
     }
 
-    public function test_profile_can_be_updated(): void
+    public function test_people_cannot_change_their_own_name_email_or_photo(): void
     {
-        Sanctum::actingAs($user = User::factory()->create());
+        $me = $this->makeEmployee();
+        Sanctum::actingAs($me->user);
+        $email = $me->user->email;
 
-        $this->putJson('/api/profile', ['name' => 'New Name', 'email' => 'new@test.com'])
-            ->assertOk()
-            ->assertJsonPath('data.name', 'New Name');
+        // The old self-service endpoints are gone: HR manages these.
+        $this->putJson('/api/profile', ['name' => 'New Name', 'email' => 'new@test.com'])->assertNotFound();
+        $this->postJson('/api/profile/avatar', [])->assertNotFound();
+        $this->deleteJson('/api/profile/avatar')->assertNotFound();
 
-        $this->assertNull($user->fresh()->email_verified_at); // new email must be verified again
+        // ...and the HR endpoints are closed to them, even for their own record.
+        $this->putJson("/api/employees/{$me->id}", ['name' => 'New Name', 'email' => 'new@test.com'])->assertForbidden();
+        $this->deleteJson("/api/employees/{$me->id}/avatar")->assertForbidden();
+
+        $this->assertSame($email, $me->user->fresh()->email);
     }
 
     public function test_password_change_needs_the_current_password(): void

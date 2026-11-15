@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DepartmentController;
+use App\Http\Controllers\Api\EmployeeAvatarController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\HolidayController;
 use App\Http\Controllers\Api\HrLeaveController;
@@ -45,10 +46,8 @@ Route::name('api.')->group(function () {
         Route::delete('auth/token', [AuthController::class, 'revokeToken']);
         Route::get('auth/me', [AuthController::class, 'me']);
 
-        Route::put('profile', [ProfileController::class, 'update']);
+        // Name, email and photo are managed by HR (Employees page); people only change their password.
         Route::put('profile/password', [ProfileController::class, 'password']);
-        Route::post('profile/avatar', [ProfileController::class, 'uploadAvatar']);
-        Route::delete('profile/avatar', [ProfileController::class, 'deleteAvatar']);
         Route::post('profile/verification-email', [ProfileController::class, 'sendVerification'])->middleware('throttle:3,1');
 
         // In-app notifications (the bell)
@@ -88,6 +87,8 @@ Route::name('api.')->group(function () {
             Route::apiResource('employees', EmployeeController::class);
             Route::post('employees/{employee}/restore', [EmployeeController::class, 'restore'])->withTrashed();
             Route::get('employees/{employee}/leave-requests', [EmployeeController::class, 'leaveRequests']);
+            Route::post('employees/{employee}/avatar', [EmployeeAvatarController::class, 'store']);
+            Route::delete('employees/{employee}/avatar', [EmployeeAvatarController::class, 'destroy']);
             Route::apiResource('skills', SkillController::class)->except('show');
 
             // Audit trail

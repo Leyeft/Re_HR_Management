@@ -76,11 +76,28 @@ class AccountApiTest extends TestCase
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }
 
-    public function test_changing_email_requires_verifying_again(): void
+    public function test_hr_changing_an_email_requires_verifying_again(): void
     {
-        Sanctum::actingAs($user = User::factory()->create());
+        $staff = $this->makeEmployee();
+        $this->assertNotNull($staff->user->email_verified_at);
+        Sanctum::actingAs(User::factory()->create(['role' => 'hr']));
 
-        $this->putJson('/api/profile', ['name' => $user->name, 'email' => 'new-address@test.com'])->assertOk()
-            ->assertJsonPath('data.email_verified_at', null);
+        $payload = [
+            'name' => $staff->user->name,
+            'role' => 'employee',
+            'department_id' => $staff->department_id,
+            'rank' => 'employee',
+            'date_of_birth' => '1990-01-01',
+            'date_hired' => $staff->date_hired->toDateString(),
+        ];
+
+        // Same email: stays verified.
+        $this->putJson("/api/employees/{$staff->id}", $payload + ['email' => $staff->user->email])->assertOk();
+        $this->assertNotNull($staff->user->fresh()->email_verified_at);
+
+        // New email: has to be verified again.
+        $this->putJson("/api/employees/{$staff->id}", $payload + ['email' => 'new-address@test.com'])->assertOk()
+            ->assertJsonPath('data.user.email', 'new-address@test.com')
+            ->assertJsonPath('data.user.email_verified_at', null);
     }
 }

@@ -187,42 +187,68 @@ class NotificationsActivityAvatarTest extends TestCase
 
     /* ===== Avatar upload ===== */
 
-    public function test_avatar_upload_replaces_the_old_photo(): void
+    public function test_hr_uploads_and_replaces_an_employees_photo(): void
     {
         Storage::fake('public');
-        Sanctum::actingAs($user = User::factory()->create());
+        $staff = $this->makeEmployee();
+        Sanctum::actingAs(User::factory()->create(['role' => 'hr']));
+        $url = "/api/employees/{$staff->id}/avatar";
 
-        $first = $this->postJson('/api/profile/avatar', ['avatar' => UploadedFile::fake()->image('me.jpg', 200, 200)])
-            ->assertOk()->json('data.avatar_url');
-        $firstPath = $user->fresh()->avatar_path;
+        $first = $this->postJson($url, ['avatar' => UploadedFile::fake()->image('me.jpg', 200, 200)])
+            ->assertOk()->json('data.user.avatar_url');
+        $firstPath = $staff->user->fresh()->avatar_path;
         $this->assertNotNull($first);
         Storage::disk('public')->assertExists($firstPath);
         $this->assertStringNotContainsString('me.jpg', $firstPath); // random name, not the uploaded one
 
-        $this->postJson('/api/profile/avatar', ['avatar' => UploadedFile::fake()->image('new.png', 300, 300)])->assertOk();
+        $this->postJson($url, ['avatar' => UploadedFile::fake()->image('new.png', 300, 300)])->assertOk();
         Storage::disk('public')->assertMissing($firstPath);
 
-        $this->deleteJson('/api/profile/avatar')->assertOk()->assertJsonPath('data.avatar_url', null);
-        $this->assertNull($user->fresh()->avatar_path);
+        $this->deleteJson($url)->assertOk()->assertJsonPath('data.user.avatar_url', null);
+        $this->assertNull($staff->user->fresh()->avatar_path);
+    }
+
+    public function test_only_hr_or_admin_change_photos_and_only_admin_changes_an_admins(): void
+    {
+        Storage::fake('public');
+        $staff = $this->makeEmployee();
+        $admin = $this->makeEmployee(['role' => 'admin']);
+        $photo = fn () => ['avatar' => UploadedFile::fake()->image('me.jpg', 200, 200)];
+
+        // An employee can't change any photo, not even their own.
+        Sanctum::actingAs($staff->user);
+        $this->postJson("/api/employees/{$staff->id}/avatar", $photo())->assertForbidden();
+
+        // HR can't change an Admin's photo.
+        Sanctum::actingAs(User::factory()->create(['role' => 'hr']));
+        $this->postJson("/api/employees/{$admin->id}/avatar", $photo())->assertForbidden();
+
+        // An Admin can.
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $this->postJson("/api/employees/{$admin->id}/avatar", $photo())->assertOk();
+
+        $this->assertNull($staff->user->fresh()->avatar_path);
     }
 
     public function test_unsafe_or_wrong_files_are_refused(): void
     {
         Storage::fake('public');
-        Sanctum::actingAs(User::factory()->create());
+        $staff = $this->makeEmployee();
+        Sanctum::actingAs(User::factory()->create(['role' => 'hr']));
+        $url = "/api/employees/{$staff->id}/avatar";
 
         $svg = UploadedFile::fake()->createWithContent('evil.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
-        $this->postJson('/api/profile/avatar', ['avatar' => $svg])->assertStatus(422)->assertJsonValidationErrors('avatar');
+        $this->postJson($url, ['avatar' => $svg])->assertStatus(422)->assertJsonValidationErrors('avatar');
 
         $fakeImage = UploadedFile::fake()->createWithContent('photo.jpg', '<?php echo "not an image"; ?>');
-        $this->postJson('/api/profile/avatar', ['avatar' => $fakeImage])->assertStatus(422);
+        $this->postJson($url, ['avatar' => $fakeImage])->assertStatus(422);
 
         $huge = UploadedFile::fake()->image('big.jpg', 500, 500)->size(3000); // 3 MB
-        $this->postJson('/api/profile/avatar', ['avatar' => $huge])->assertStatus(422)
+        $this->postJson($url, ['avatar' => $huge])->assertStatus(422)
             ->assertJsonPath('errors.avatar.0', 'The photo can be at most 2 MB.');
 
         $tiny = UploadedFile::fake()->image('tiny.png', 10, 10);
-        $this->postJson('/api/profile/avatar', ['avatar' => $tiny])->assertStatus(422);
+        $this->postJson($url, ['avatar' => $tiny])->assertStatus(422);
 
         $this->assertEmpty(Storage::disk('public')->allFiles());
     }
