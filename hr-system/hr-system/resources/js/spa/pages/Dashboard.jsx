@@ -11,7 +11,6 @@ import { fetchDashboard } from '../store/dashboardSlice';
 import { selectTheme } from '../store/themeSlice';
 
 const STATUS = [
-    { key: 'pending_head', label: 'Awaiting Head', color: '--color-warning' },
     { key: 'pending_hr', label: 'Awaiting HR', color: '--color-info' },
     { key: 'approved', label: 'Approved', color: '--color-success' },
     { key: 'rejected', label: 'Rejected', color: '--color-danger' },

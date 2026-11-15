@@ -15,6 +15,10 @@ use Illuminate\Support\Carbon;
  * - status flow:  pending_head → pending_hr → approved
  *                 (rejected at either step, or cancelled by the owner)
  * - head_approved_by / hr_approved_by: who signed off each step, and when.
+ * - sent_to_hr_at: when it reached HR (set automatically, see booted()).
+ * - Visibility: a request waiting for the Head is seen only by the owner and their Head.
+ *   HR/Admin's All Leave list shows only requests that reached HR (reachedHr()); the
+ *   employee's record shows everything except requests still waiting (decidedByHead()).
  * - days(): the number of WORKING days (weekends and public holidays don't count).
  *
  * The rules for creating and deciding requests live in App\Services\LeaveService.
@@ -44,6 +48,7 @@ class LeaveRequest extends Model
         'cancellation_reason',
         'head_approved_by',
         'head_approved_at',
+        'sent_to_hr_at',
         'hr_approved_by',
         'hr_approved_at',
     ];
@@ -52,8 +57,32 @@ class LeaveRequest extends Model
         'start_date' => 'date:Y-m-d',
         'end_date' => 'date:Y-m-d',
         'head_approved_at' => 'datetime',
+        'sent_to_hr_at' => 'datetime',
         'hr_approved_at' => 'datetime',
     ];
+
+    // Stamp the moment a request reaches HR: waiting for HR, or approved straight away (sick
+    // leave). Done here so every path (service, seeder, tests) records it the same way.
+    protected static function booted(): void
+    {
+        static::saving(function (LeaveRequest $leave) {
+            if (! $leave->sent_to_hr_at && in_array($leave->status, ['pending_hr', 'approved'], true)) {
+                $leave->sent_to_hr_at = now();
+            }
+        });
+    }
+
+    // HR/Admin's All Leave list and its export: only requests that reached HR.
+    public function scopeReachedHr($query)
+    {
+        return $query->whereNotNull('sent_to_hr_at');
+    }
+
+    // An employee's record as HR/Admin see it: everything except requests still waiting for the Head.
+    public function scopeDecidedByHead($query)
+    {
+        return $query->where('status', '!=', 'pending_head');
+    }
 
     // Number of working days this request covers (weekends and public holidays don't count).
     public function days(): int

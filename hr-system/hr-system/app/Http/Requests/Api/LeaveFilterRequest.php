@@ -20,7 +20,8 @@ class LeaveFilterRequest extends FormRequest
         return [
             'search' => ['nullable', 'string', 'max:100'],
             'department' => ['nullable', 'integer'],
-            'status' => ['nullable', 'in:pending_head,pending_hr,approved,rejected,cancelled'],
+            // No pending_head: HR only sees a request once it has passed the Head.
+            'status' => ['nullable', 'in:pending_hr,approved,rejected,cancelled'],
             'type' => ['nullable', 'in:annual,sick,professional'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],

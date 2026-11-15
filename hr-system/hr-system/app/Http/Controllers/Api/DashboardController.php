@@ -30,7 +30,8 @@ class DashboardController extends Controller
                     'department' => $d->name,
                     'employees' => $d->employees_count,
                 ])->values(),
-                'leave_by_status' => collect(['pending_head', 'pending_hr', 'approved', 'rejected', 'cancelled'])
+                // Requests still waiting for a Head aren't HR's business yet, so they aren't counted.
+                'leave_by_status' => collect(['pending_hr', 'approved', 'rejected', 'cancelled'])
                     ->mapWithKeys(fn ($s) => [$s => LeaveRequest::where('status', $s)->count()]),
             ]]);
         }

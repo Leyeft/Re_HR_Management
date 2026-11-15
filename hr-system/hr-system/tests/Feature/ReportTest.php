@@ -110,11 +110,23 @@ class ReportTest extends TestCase
         $this->assertSame('2026-10-28', $rows[1][4]);
     }
 
+    public function test_leave_export_leaves_out_requests_waiting_for_the_head(): void
+    {
+        $employee = $this->makeEmployee();
+        $this->leave($employee, ['status' => 'approved']);
+        $this->leave($employee, ['status' => 'pending_head', 'start_date' => '2026-12-01', 'end_date' => '2026-12-01']);
+
+        $rows = $this->csvRows($this->actingAs($this->hr())->get('/reports/leave.csv')->assertOk());
+        $this->assertCount(2, $rows); // header + the approved one
+        $this->getJson('/reports/leave.csv?status=pending_head')->assertStatus(422);
+    }
+
     public function test_all_leave_page_applies_the_same_filters(): void
     {
         $employee = $this->makeEmployee();
         $this->leave($employee, ['status' => 'approved']);
-        $this->leave($employee, ['status' => 'rejected', 'start_date' => '2026-12-01', 'end_date' => '2026-12-01']);
+        // Rejected by HR, so it reached HR.
+        $this->leave($employee, ['status' => 'rejected', 'sent_to_hr_at' => now(), 'start_date' => '2026-12-01', 'end_date' => '2026-12-01']);
 
         // The All Leave page's API uses the same filter as the export.
         $this->actingAs($this->hr())

@@ -45,6 +45,7 @@ class ReportController extends Controller
         $filters = $request->safe()->except('per_page');
 
         $leaves = LeaveRequest::with(['employee.user', 'department', 'headApprover', 'hrApprover'])
+            ->reachedHr() // same rows as the All Leave page
             ->filter($filters)
             ->orderByDesc('start_date')
             ->get();
@@ -135,6 +136,7 @@ class ReportController extends Controller
         $employee->load(['user', 'department']);
 
         $leaves = $employee->leaveRequests()
+            ->decidedByHead() // requests still waiting for the Head stay between the person and their Head
             ->with(['headApprover', 'hrApprover'])
             ->orderByDesc('start_date')
             ->get();

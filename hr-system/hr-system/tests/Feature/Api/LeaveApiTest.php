@@ -157,7 +157,7 @@ class LeaveApiTest extends TestCase
     {
         $employee = $this->makeEmployee();
         $this->submit($employee);
-        LeaveRequest::query()->update(['status' => 'approved']);
+        LeaveRequest::query()->update(['status' => 'approved', 'sent_to_hr_at' => now()]);
         $monday = $this->nextWeekday(1, now()->addWeeks(3));
         $this->submit($employee, ['start_date' => $monday->toDateString(), 'end_date' => $monday->toDateString()]);
 
@@ -167,5 +167,73 @@ class LeaveApiTest extends TestCase
 
         $this->getJson('/api/hr/leave-requests?from=2026-12-10&to=2026-12-01')
             ->assertStatus(422)->assertJsonPath('code', 'validation_error');
+    }
+    /* ===== HR only sees a request once it has passed the Head ===== */
+
+    public function test_hr_does_not_see_or_hear_about_a_request_until_the_head_approves(): void
+    {
+        $head = $this->makeEmployee(['rank' => 'head']);
+        $employee = $this->makeEmployee();
+        $hr = User::factory()->create(['role' => 'hr']);
+
+        $id = $this->submit($employee)->assertCreated()->json('data.id');
+
+        // Waiting for the Head: invisible to HR everywhere.
+        Sanctum::actingAs($hr);
+        $this->getJson('/api/hr/leave-requests')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/hr/leave-requests?status=pending_head')->assertStatus(422);
+        $this->getJson("/api/employees/{$employee->id}/leave-requests")->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonMissingPath('data.leave_by_status.pending_head');
+        $this->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('data.unread_count', 0);
+        $this->postJson("/api/hr/leave-requests/{$id}/approve")->assertForbidden();
+
+        // The employee still sees it in My Leave.
+        Sanctum::actingAs($employee->user);
+        $this->getJson('/api/leave-requests')->assertOk()->assertJsonPath('data.0.id', $id);
+
+        // The Head approves: now HR is told and sees it.
+        Sanctum::actingAs($head->user);
+        $this->postJson("/api/approvals/{$id}/approve")->assertOk();
+
+        Sanctum::actingAs($hr);
+        $this->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('data.unread_count', 1);
+        $this->getJson('/api/hr/leave-requests')->assertOk()->assertJsonPath('data.0.id', $id)
+            ->assertJsonPath('data.0.status', 'pending_hr');
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('data.leave_by_status.pending_hr', 1);
+        $this->assertNotNull(LeaveRequest::find($id)->sent_to_hr_at);
+    }
+
+    public function test_a_request_the_head_rejected_is_on_the_record_but_not_in_all_leave(): void
+    {
+        $head = $this->makeEmployee(['rank' => 'head']);
+        $employee = $this->makeEmployee();
+
+        $id = $this->submit($employee)->json('data.id');
+        Sanctum::actingAs($head->user);
+        $this->postJson("/api/approvals/{$id}/reject", ['rejection_reason' => 'Busy week'])->assertOk();
+
+        Sanctum::actingAs(User::factory()->create(['role' => 'hr']));
+        $this->getJson('/api/hr/leave-requests')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/hr/leave-requests?status=rejected')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson("/api/employees/{$employee->id}/leave-requests")->assertOk()
+            ->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.status', 'rejected');
+        $this->assertNull(LeaveRequest::find($id)->sent_to_hr_at);
+    }
+
+    public function test_requests_that_skip_the_head_reach_hr_straight_away(): void
+    {
+        $head = $this->makeEmployee(['rank' => 'head']);
+
+        // The Head's own leave goes straight to HR; sick leave is recorded straight away.
+        $own = $this->submit($head)->assertCreated()->json('data.id');
+        $sick = $this->submit($this->makeEmployee(), [
+            'type' => 'sick',
+            'start_date' => now()->subWeek()->startOfWeek()->toDateString(), // last Monday
+            'end_date' => now()->subWeek()->startOfWeek()->toDateString(),
+        ])->assertCreated()->json('data.id');
+
+        Sanctum::actingAs(User::factory()->create(['role' => 'hr']));
+        $ids = collect($this->getJson('/api/hr/leave-requests')->assertOk()->json('data'))->pluck('id');
+        $this->assertEqualsCanonicalizing([$own, $sick], $ids->all());
     }
 }

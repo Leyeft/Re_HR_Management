@@ -92,7 +92,6 @@ export default function AllLeave() {
                     Status
                     <SelectInput className={field} value={values.status} onChange={set('status')}>
                         <option value="">All</option>
-                        <option value="pending_head">Awaiting Head</option>
                         <option value="pending_hr">Awaiting HR</option>
                         <option value="approved">Approved</option>
                         <option value="rejected">Rejected</option>

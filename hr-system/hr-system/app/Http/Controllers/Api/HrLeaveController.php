@@ -21,10 +21,12 @@ class HrLeaveController extends Controller
     }
 
     // GET /api/hr/leave-requests?search=&department=&status=&type=&from=&to=&per_page=
+    // Only requests that reached HR (a Head approved them, or they skipped the Head).
     // Requests waiting on HR come first, then newest first.
     public function index(LeaveFilterRequest $request): AnonymousResourceCollection
     {
         $leaves = LeaveRequest::with(['employee.user', 'employee.department', 'headApprover', 'hrApprover'])
+            ->reachedHr()
             ->filter($request->validated())
             ->orderByRaw("CASE WHEN status = 'pending_hr' THEN 0 ELSE 1 END")
             ->latest()

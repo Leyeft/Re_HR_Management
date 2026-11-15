@@ -90,11 +90,13 @@ class EmployeeController extends Controller
             ->additional(['message' => 'Employee restored.']);
     }
 
-    // GET /api/employees/{employee}/leave-requests — full history, newest first.
+    // GET /api/employees/{employee}/leave-requests — full history, newest first, except requests
+    // still waiting for the Head (only the person and their Head see those).
     public function leaveRequests(Request $request, Employee $employee): AnonymousResourceCollection
     {
         return LeaveRequestResource::collection(
             $employee->leaveRequests()
+                ->decidedByHead()
                 ->with(['headApprover', 'hrApprover'])
                 ->latest()
                 ->paginate($request->integer('per_page', 10))
