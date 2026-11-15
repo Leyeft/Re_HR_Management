@@ -19,6 +19,7 @@ class UserResource extends JsonResource
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'avatar_url' => $this->avatar_path ? Storage::disk(config('filesystems.avatar_disk'))->url($this->avatar_path) : null,
             'last_login_at' => $this->last_login_at?->toIso8601String(),
+            'must_change_password' => (bool) $this->must_change_password,
         ];
     }
 }

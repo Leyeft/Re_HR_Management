@@ -8,6 +8,8 @@ function LegacyRedirect() {
 }
 import AppLayout from '../layouts/AppLayout';
 import ActivityLog from '../pages/ActivityLog';
+import PasswordRequests from '../pages/PasswordRequests';
+import AskHrReset from '../pages/auth/AskHrReset';
 import Dashboard from '../pages/Dashboard';
 import Notifications from '../pages/Notifications';
 import ChangePassword from '../pages/ChangePassword';
@@ -45,6 +47,7 @@ export default function AppRoutes() {
             <Route element={<GuestOnly />}>
                 <Route path="/login" element={<Login />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/ask-hr" element={<AskHrReset />} />
                 <Route path="/reset-password/:token" element={<ResetPassword />} />
             </Route>
 
@@ -78,6 +81,7 @@ export default function AppRoutes() {
                         <Route path="/settings/leave" element={<LeaveSettings />} />
                         <Route path="/skills" element={<Skills />} />
                         <Route path="/activity" element={<ActivityLog />} />
+                        <Route path="/hr/password-requests" element={<PasswordRequests />} />
                     </Route>
 
                     <Route path="*" element={<NotFound />} />

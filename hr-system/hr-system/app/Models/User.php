@@ -19,6 +19,8 @@ use Laravel\Sanctum\HasApiTokens;
  * - Notifiable: receives in-app notifications (the bell).
  * - SoftDeletes: a removed person's account is kept (can be restored) but can't sign in.
  * - LogsActivity: changes are written to the activity log.
+ * - must_change_password: HR gave a temporary password; the person must choose their own
+ *   before using the app (EnsurePasswordChanged).
  */
 class User extends Authenticatable
 {
@@ -52,6 +54,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed', // hashed (bcrypt) automatically when set
             'last_login_at' => 'datetime',
+            'must_change_password' => 'boolean',
         ];
     }
 

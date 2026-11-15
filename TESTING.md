@@ -2,7 +2,7 @@
 
 _Last updated: 2026-11-09_
 
-Crewly is tested at four levels: unit, integration, system and security. All **206 automated tests pass**: 31 unit tests and 175 integration (API) tests. System tests are run by hand in the browser.
+Crewly is tested at four levels: unit, integration, system and security. All **217 automated tests pass**: 31 unit tests and 186 integration (API) tests. System tests are run by hand in the browser.
 
 ```
 cd hr-system\hr-system
@@ -62,6 +62,7 @@ The automated suite runs in about 5 seconds, so it is re-run after every change.
 | 2026-11-15 | B28 fixed (HR only sees leave once the Head approves); 189 of 189 pass | Done |
 | 2026-11-15 | B29 fixed (cancelling approved leave needs the Head's approval); 197 of 197 pass | Done |
 | 2026-11-15 | B30 fixed (leave the Head doesn't answer is passed to HR the day before); 206 of 206 pass | Done |
+| 2026-11-15 | B31 fixed (people without email access can ask HR to reset their password); 217 of 217 pass | Done |
 | To schedule | System test run on MySQL with the demo data (section 4.4.4.3) | Planned |
 | To schedule | Acceptance test with stakeholders and the evaluation committee | Planned |
 
@@ -90,6 +91,7 @@ Every defect found during review and testing is logged with an ID, its severity 
 
 | ID | Found | Description | Severity | How found | Fix | Fixed |
 | --- | --- | --- | --- | --- | --- | --- |
+| B31 | 2026-11-15 | Someone who couldn't use the emailed reset link (no mail service yet, or no access to their inbox) had no way back into their account | Medium | Stakeholder review | "Ask HR to reset it" on the sign-in page: only a matching email notifies HR (same answer either way); HR confirms who it is and gives a temporary password shown once; the person must choose their own at the next sign-in | 2026-11-15 |
 | B30 | 2026-11-15 | If a Head never answered a request or a cancellation, it stayed stuck past the leave's start date and HR couldn't step in | Medium | Stakeholder review | On the last working day before the leave, a daily check (first request of the day) passes it to HR: HR is notified and can decide, the Head is warned and can still decide | 2026-11-15 |
 | B29 | 2026-11-15 | Cancelling approved leave took effect at once and only one side was told, so the Head never heard that leave they approved was cancelled | Medium | Stakeholder review | Withdrawn at once only while nobody approved it; otherwise the Head approves or refuses the cancellation (HR for a Head's own leave or a department with no Head), and HR is told when the Head approves; started leave can't be cancelled except sick leave | 2026-11-15 |
 | B28 | 2026-11-15 | HR's All Leave, reports, dashboard and employee pages showed requests still waiting for the Head, before the Head had decided | Medium | Stakeholder review | New `sent_to_hr_at`; All Leave and its export show only requests that reached HR; the employee's record leaves out requests still waiting; `pending_head` removed from HR's filter and dashboard | 2026-11-15 |
@@ -125,7 +127,7 @@ Every defect found during review and testing is logged with an ID, its severity 
 
 ## 4.4.4.2 Integration Tests
 
-All 175 integration tests pass. Each one sends a real HTTP request to the REST API, signed in as a given role (Sanctum). The request goes through the full stack: routes, middleware, FormRequest validation, controller, services, models and database. The test then checks the JSON response and what was saved. They are Laravel feature tests in `hr-system/hr-system/tests/Feature/`, and each test starts from an empty database.
+All 186 integration tests pass. Each one sends a real HTTP request to the REST API, signed in as a given role (Sanctum). The request goes through the full stack: routes, middleware, FormRequest validation, controller, services, models and database. The test then checks the JSON response and what was saved. They are Laravel feature tests in `hr-system/hr-system/tests/Feature/`, and each test starts from an empty database.
 
 | Test file | Module | What is verified | Tests | Result |
 | --- | --- | --- | --- | --- |
@@ -141,6 +143,7 @@ All 175 integration tests pass. Each one sends a real HTTP request to the REST A
 | `ReportTest` | CSV and PDF exports | Only Admin/HR can export; guests go to login; CSV rows and working days; exports use the same filters as the pages; the leave export leaves out requests waiting for the Head; date-range overlap; formula text neutralised; all three PDFs download | 14 | Pass |
 | `LeaveRolloverTest` | Rollover | Off by default; unused days carry over up to HR's maximum; staff hired this year carry nothing; only HR or Admin can change it | 6 | Pass |
 | `SpaShellTest` | The SPA | Every page path serves the React app; `/api` paths are not swallowed by it; the CSRF-cookie endpoint and health check work | 4 | Pass |
+| `Api/PasswordResetRequestApiTest` | Password reset through HR | A matching email creates one request (asking again doesn't duplicate) and notifies HR and Admin; an unknown email gets the same answer and is only logged; removed accounts don't match; asking is limited to 3 a minute; HR resets it, the temporary password works, is hashed and never logged, and the request can't be handled twice; after a reset only changing the password works (403 `password_change_required`), and the new one must differ; HR can close a request; HR can reset from the employee page (open requests close); only an Admin handles an Admin's; nobody resets their own and employees can't reset; temporary passwords avoid look-alike characters | 11 | Pass |
 | `Api/LeaveEscalationApiTest` | Overdue leave | The deadline is the last working day before the leave; a request the Head ignores is passed to HR on that day (HR told, Head warned, activity log), shows first in All Leave and HR decides it; the Head can still decide first; HR can't decide before it's escalated; an ignored cancellation is passed to HR the same way; asking to cancel again starts a fresh wait; the check runs once a day and catches up after days with no visitors; leave far ahead and a Head's own cancellations aren't escalated; it can be switched off and run with `leave:escalate` | 9 | Pass |
 | `Api/LeaveCancellationApiTest` | Cancelling leave | A request nobody approved yet is cancelled at once (Head told, HR not); a Head's own request waiting for HR too; **cancelling approved leave waits for the Head**, keeps the days booked, can't be asked twice, then frees the days and tells HR "approved by Head"; the Head can refuse with a reason and the leave stands; HR can't sign off while a cancellation is pending; HR decides for a Head's own leave; started leave can't be cancelled but sick leave can; colleagues and other Heads can't decide | 8 | Pass |
 | `Api/SalaryApiTest` | Salary privacy | Admin and HR see salaries (list and profile); people see their own; **a Head never receives their staff's salary**, not even inside leave requests; Heads and staff can't open the employee list; HR sets salary on create and edit (logged); leaving it out keeps it; nobody changes their own; saving your own record with it unchanged is fine; HR can't change an Admin's; must be a positive number; CSV has a salary column | 12 | Pass |
@@ -181,6 +184,7 @@ The system test checks 21 complete user tasks in the real app, end to end, as ea
 | ST21 | hr@test.com | Edit Bobby's skills (add Excel – Expert); open Activity log | The change is listed with who made it and the skill added | | |
 | ST22 | bobby@test.com, james@test.com, hr@test.com | Bobby cancels leave that is already approved (starting next week); James opens Approvals and clicks Approve cancellation; HR opens the bell | Bobby's request shows "Cancellation awaiting Head" and still counts until James decides; then it is Cancelled and the days are back; HR's notification says it was approved by Head James | | |
 | ST23 | bobby@test.com, james@test.com, hr@test.com | Bobby asks for leave starting next Monday; James doesn't answer. On the Friday before, sign in as HR | HR's bell shows "Overdue: Head didn't respond"; the request is at the top of All Leave marked Overdue and HR can approve it; James's bell shows "Overdue: passed to HR" | | |
+| ST24 | bobby@test.com, hr@test.com | Signed out: Forgot password? → Ask HR to reset it, enter bobby@test.com. As HR, open Password requests and click Reset password. Sign in as Bobby with the temporary password | The same message shows for any email; HR's bell shows the request; the temporary password is shown once; Bobby is taken to Change password and can't open other pages until he chooses a new one | | |
 
 ---
 

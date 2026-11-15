@@ -176,6 +176,15 @@ On the sign-in page, click **Forgot password?** and enter your email. If an acco
 
 > **Note:** until a mail service is connected, emails (password reset and verification) are written to the server log instead of being sent. Ask HR or the system administrator for help.
 
+### Can't use the email link? Ask HR
+
+1. On the sign-in page, click **Forgot password?**, then **Ask HR to reset it**.
+2. Enter your work email and click **Send request to HR**. You always see the same message, whether or not the email has an account. That's on purpose, so nobody can use the page to find out who works here.
+3. **Contact HR** (in person or by phone). They confirm it's you, then give you a **temporary password**.
+4. Sign in with it. You're taken straight to **Change password** and can't use anything else until you choose your own. Enter the temporary password as the current one, then your new password twice. It must be different from the temporary one.
+
+HR can also reset your password while you're at their desk, without a request.
+
 ---
 
 ## 5. For Heads of Department
@@ -256,6 +265,22 @@ Open **Leave settings** from the menu under your name.
 - **Clear all** removes every holiday, for example before uploading a new year.
 - Holidays are **plain dates**, not repeated automatically, because they change each year. Upload each year's list.
 
+### Password requests
+
+Open **Password requests** from the menu under your name. You also get a bell notification when someone asks. It lists people who asked from the sign-in page for their password to be reset. Waiting requests are listed first.
+
+1. **Confirm it's really them**, in person or by phone. Anyone can type an email on the sign-in page.
+2. Click **Reset password**. A **temporary password** is shown **once**, with a Copy button. Give it to them. If it's lost, reset again.
+3. They must choose their own password when they sign in.
+
+Click **Close** for a request you can't confirm. Their password stays as it was.
+
+- **From an employee's page:** **Reset password** does the same without a request (for example, when the person is at your desk).
+- Asking again while a request is waiting doesn't create a second one.
+- Only an **Admin** can reset an Admin's password. HR doesn't see Admins' requests.
+- You can't reset your own password here; use **Change password** in Profile.
+- Every reset is in the **Activity log** (never the password itself). Requests for emails with no account aren't sent to you, but are recorded in the Activity log, so you can spot someone guessing.
+
 ### Activity log
 
 Open **Activity log** from the menu under your name. It shows who created, changed, deleted or restored what, with the old and new values, plus every sign-in. Search, or filter by person, action, record type and dates. Passwords are never shown.
@@ -267,7 +292,7 @@ Open **Activity log** from the menu under your name. It shows who created, chang
 
 ### Admin only
 
-Only an Admin can create Admin accounts, give someone the Admin role, or edit or remove an Admin. HR manages everyone else.
+Only an Admin can create Admin accounts, give someone the Admin role, or edit or remove an Admin, or reset an Admin's password. HR manages everyone else.
 
 ---
 

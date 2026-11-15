@@ -30,7 +30,11 @@ class ProfileController extends Controller
     // PUT /api/profile/password
     public function password(UpdatePasswordRequest $request): JsonResponse
     {
-        $request->user()->update(['password' => Hash::make($request->validated('password'))]);
+        // Choosing your own password also ends a temporary one from HR.
+        $request->user()->forceFill([
+            'password' => Hash::make($request->validated('password')),
+            'must_change_password' => false,
+        ])->save();
 
         return response()->json(['message' => 'Password updated.']);
     }

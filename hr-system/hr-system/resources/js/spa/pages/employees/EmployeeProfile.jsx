@@ -6,12 +6,13 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import EmployeePhoto from '../../components/EmployeePhoto';
 import DeleteEmployeeModal from '../../components/DeleteEmployeeModal';
+import ResetPasswordButton from '../../components/ResetPasswordButton';
 import { formatDateTime } from '../../utils/time';
 import Page, { LoadError } from '../../components/Page';
 import Pagination from '../../components/Pagination';
 import SkillChips from '../../components/SkillChips';
 import { PageLoader } from '../../components/Spinner';
-import { selectCan } from '../../store/authSlice';
+import { selectCan, selectUser } from '../../store/authSlice';
 import { fetchEmployee, fetchEmployeeHistory } from '../../store/employeesSlice';
 import { canSeeSalary, formatSalary } from '../../utils/money';
 
@@ -26,6 +27,7 @@ export default function EmployeeProfile() {
     const { item: employee, status, error } = useSelector((state) => state.employees.current);
     const history = useSelector((state) => state.employees.history);
     const can = useSelector(selectCan);
+    const me = useSelector(selectUser);
     const [deleting, setDeleting] = useState(null);
 
     useEffect(() => {
@@ -52,6 +54,8 @@ export default function EmployeeProfile() {
     const u = employee.user;
     // Only an Admin can change or remove an Admin account.
     const canManage = u?.role !== 'admin' || can.manage_admins;
+    // Your own password is changed in Profile, not reset here.
+    const canReset = canManage && u?.id !== me?.id;
 
     return (
         <Page
@@ -64,6 +68,7 @@ export default function EmployeeProfile() {
                     </a>
                     {canManage && (
                         <>
+                            {canReset && <ResetPasswordButton employee={employee} />}
                             <Link to={`/employees/${employee.id}/edit`} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover">
                                 Edit
                             </Link>

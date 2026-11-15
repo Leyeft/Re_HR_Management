@@ -12,7 +12,7 @@ import { toastError } from '../store/toastSlice';
 
 // Signed-in users only. Others go to /login with a message, and come back here after.
 export function RequireAuth() {
-    const { status } = useSelector(selectAuth);
+    const { status, user } = useSelector(selectAuth);
     const location = useLocation();
 
     if (status === 'idle' || status === 'checking') {
@@ -27,6 +27,11 @@ export function RequireAuth() {
                 state={{ from: location, message: 'Please sign in to see that page.' }}
             />
         );
+    }
+
+    // HR gave a temporary password: choosing your own comes first (the API enforces it too).
+    if (user?.must_change_password && location.pathname !== '/profile/password') {
+        return <Navigate to="/profile/password" replace />;
     }
 
     return <Outlet />;

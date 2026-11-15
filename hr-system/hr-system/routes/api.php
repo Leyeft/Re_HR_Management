@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\HolidayController;
 use App\Http\Controllers\Api\HrLeaveController;
 use App\Http\Controllers\Api\LeaveRequestController;
 use App\Http\Controllers\Api\LeaveSettingsController;
+use App\Http\Controllers\Api\PasswordRequestController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\SkillController;
 use Illuminate\Support\Facades\Route;
@@ -40,8 +41,12 @@ Route::name('api.')->group(function () {
         Route::post('reset-password', [AuthController::class, 'resetPassword']);
     });
 
+    // "Ask HR to reset my password" (stricter limit: it notifies people)
+    Route::post('auth/reset-requests', [PasswordRequestController::class, 'store'])->middleware('throttle:3,1');
+
     /* ---------- Everyone signed in ---------- */
-    Route::middleware('auth:sanctum')->group(function () {
+    // password.changed: after HR gives a temporary password, only changing it works until it's done.
+    Route::middleware(['auth:sanctum', 'password.changed'])->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::delete('auth/token', [AuthController::class, 'revokeToken']);
         Route::get('auth/me', [AuthController::class, 'me']);
@@ -95,6 +100,12 @@ Route::name('api.')->group(function () {
             Route::get('employees/{employee}/leave-requests', [EmployeeController::class, 'leaveRequests']);
             Route::post('employees/{employee}/avatar', [EmployeeAvatarController::class, 'store']);
             Route::delete('employees/{employee}/avatar', [EmployeeAvatarController::class, 'destroy']);
+            Route::post('employees/{employee}/reset-password', [PasswordRequestController::class, 'resetEmployee']);
+
+            // "Ask HR to reset my password" requests from the sign-in page
+            Route::get('password-requests', [PasswordRequestController::class, 'index']);
+            Route::post('password-requests/{passwordRequest}/reset', [PasswordRequestController::class, 'reset']);
+            Route::post('password-requests/{passwordRequest}/dismiss', [PasswordRequestController::class, 'dismiss']);
             Route::apiResource('skills', SkillController::class)->except('show');
 
             // Audit trail

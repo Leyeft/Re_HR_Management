@@ -12,7 +12,7 @@ Crewly manages a company's staff, departments and leave. Employees request leave
 | **Live API** | **https://rehrmanagement-production.up.railway.app/api** (same domain; e.g. `/up` is the health check) |
 | **API documentation** | Postman collection in [`docs/postman/`](docs/postman/) (51 endpoints, each with a real example response) |
 | **User guide** | How to use Crewly, every role and every rule: [USER_GUIDE.md](USER_GUIDE.md) |
-| **Tests** | 206 automated tests. See [TESTING.md](TESTING.md) |
+| **Tests** | 217 automated tests. See [TESTING.md](TESTING.md) |
 | **How the code works** | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md): architecture, one request traced through every file, each feature explained, where to change things |
 
 ---
@@ -196,6 +196,13 @@ Each request has a saved example response, recorded from the real API.
 | GET | `/auth/me` | signed in | Current user, employee record and permission flags |
 | POST | `/auth/forgot-password` | public | Email a reset link |
 | POST | `/auth/reset-password` | public | Set a new password with the emailed token |
+| POST | `/auth/reset-requests` | public (3/min) | Ask HR to reset my password (`email`). Same answer whether or not the email has an account; only a match notifies HR |
+| GET | `/password-requests?status=` | HR, Admin | Password reset requests, waiting first (HR doesn't see Admins') |
+| POST | `/password-requests/{id}/reset` | HR, Admin | Give a temporary password (in `temporary_password`, shown once); the person must change it at sign-in |
+| POST | `/password-requests/{id}/dismiss` | HR, Admin | Close a request without resetting |
+| POST | `/employees/{id}/reset-password` | HR, Admin | Reset straight from the employee's page (only an Admin for an Admin; not your own) |
+
+While `must_change_password` is set (after a reset by HR), every signed-in endpoint except `/auth/*`, `/profile/password` and the notifications answers **403** with code `password_change_required`.
 | **Profile** | | | |
 | PUT | `/profile/password` | signed in | Change password (needs the current password) |
 | POST | `/profile/verification-email` | signed in | Send the email-verification link |
@@ -312,6 +319,7 @@ erDiagram
     EMPLOYEES ||--o{ LEAVE_REQUESTS : requests
     DEPARTMENTS ||--o{ LEAVE_REQUESTS : "routed to"
     USERS |o--o{ LEAVE_REQUESTS : "signs off (Head / HR)"
+    USERS ||--o{ PASSWORD_RESET_REQUESTS : "asks HR / handles"
     EMPLOYEES ||--o{ EMPLOYEE_SKILL : has
     SKILLS ||--o{ EMPLOYEE_SKILL : "held by"
     USERS |o--o{ ACTIVITY_LOGS : performs
@@ -323,6 +331,7 @@ erDiagram
         string name
         string email UK
         string password "hashed"
+        boolean must_change_password
         enum role "employee | hr | admin"
         timestamp email_verified_at
         timestamp last_login_at
@@ -346,6 +355,14 @@ erDiagram
         date date_of_birth
         date date_hired
         timestamp deleted_at "soft delete"
+    }
+    PASSWORD_RESET_REQUESTS {
+        bigint id PK
+        bigint user_id FK
+        enum status "pending | done | dismissed"
+        string ip_address
+        bigint handled_by FK
+        timestamp handled_at
     }
     LEAVE_REQUESTS {
         bigint id PK

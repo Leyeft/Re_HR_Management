@@ -60,6 +60,7 @@ Browser (React SPA)                                   Laravel
 | Sign-in, sign-out, API tokens, "who am I", passwords | `Controllers/Api/AuthController.php` |
 | Leave rules (submit, approve, reject, cancel, notifications) | `Services/LeaveService.php` |
 | Passing overdue leave to HR (daily check) | `Services/LeaveEscalation.php`, `Http/Middleware/EscalateOverdueLeave.php` |
+| "Ask HR to reset my password" and temporary passwords | `Services/PasswordResetService.php`, `Http/Controllers/Api/PasswordRequestController.php`, `Http/Middleware/EnsurePasswordChanged.php` |
 | Staff rules (create, update, delete, restore, last Admin/HR/Head) | `Services/EmployeeService.php` |
 | Holiday Excel/CSV import | `Services/HolidayImportService.php` |
 | Allowance, rollover, leave balance | `Models/Employee.php` (sections 4 and 6) |
@@ -122,6 +123,23 @@ Browser (React SPA)                                   Laravel
 - **Session ends:** any 401 makes `api/client.js` dispatch `sessionEnded()`, and the guard sends the user to `/login` with a message.
 - **API clients** (Postman): `POST /api/auth/token` returns a Sanctum token, sent as `Authorization: Bearer …`.
 - **Brute force:** `LoginRequest::authenticate()` blocks after 5 wrong tries, and the auth routes are throttled to 10 per minute.
+
+### Password reset through HR
+For people who can't use the email link. The rules are in `Services/PasswordResetService.php`.
+1. **Asking:** the `/ask-hr` page calls `POST /api/auth/reset-requests` (guest, throttled to 3 per minute). `requestReset()` looks the email up. Removed accounts don't match because of soft deletes.
+   - **It matches:** a `password_reset_requests` row is created (`pending`), and HR and Admin get a `PasswordResetRequested` notification (only Admins for an Admin's account). If a request is already pending, it's just touched, with no second notification.
+   - **No match:** only an activity-log line ("unknown email").
+   - **Either way, the answer is the same**, so the page can't be used to find out which emails have accounts (the same idea as `forgotPassword()`).
+2. **HR resets it:** `POST /api/password-requests/{id}/reset`, or `POST /api/employees/{id}/reset-password` straight from the employee page.
+   - `reset()` checks `ensureCanReset()`: HR or Admin; only an Admin for an Admin; never your own account; not a removed account.
+   - It makes a 10-character temporary password without look-alike characters (`temporaryPassword()`), saves it hashed, and sets `users.must_change_password`.
+   - It deletes the person's API tokens, closes every pending request for the account (`done`), and logs the reset (never the password).
+   - The password is returned in that one response only. The SPA shows it once (`TemporaryPasswordModal`).
+   - `dismiss` closes a request without resetting.
+3. **Forced change:**
+   - **Server:** the `password.changed` alias (`EnsurePasswordChanged`) sits on every signed-in route. While the flag is set, everything except `api/auth/*`, `api/profile/password` and the bell answers **403 `password_change_required`**.
+   - **Front end:** the `RequireAuth` guard sends the user to `/profile/password`.
+   - **Clearing it:** `ProfileController::password()` clears the flag. `UpdatePasswordRequest` requires the new password to be different from the current one.
 
 ### Roles and permissions
 - There are **two separate ideas**:
@@ -196,7 +214,7 @@ There is **no scheduler**. The `EscalateOverdueLeave` middleware (on every API r
 - These are normal links on **web routes**, so the browser sends the session cookie automatically.
 
 ### Profile, name, email and photo
-- People **can't change their own name, email or photo**: only HR/Admin can, so the HR record stays correct. The Profile page is read-only except for the link to **Change password** (`PUT /api/profile/password`).
+- People **can't change their own name, email or photo**: only HR/Admin can, so the HR record stays correct. (Lost passwords: see *Password reset through HR* above.) The Profile page is read-only except for the link to **Change password** (`PUT /api/profile/password`).
 - Name and email are changed with the normal employee edit (`PUT /api/employees/{id}`). `EmployeeService::update()` clears `email_verified_at` when the email changes, so the new address must be verified.
 - Photos: `EmployeeAvatarController` (`POST` / `DELETE /api/employees/{id}/avatar`), behind `role:admin,hr`. It calls `Gate::authorize('manage', $employee)`, so only an Admin can change an Admin's photo.
 - `UploadAvatarRequest` accepts real JPG, PNG or WebP images only, up to 2 MB and 64–4000 px. **SVG is refused** because it can contain scripts.

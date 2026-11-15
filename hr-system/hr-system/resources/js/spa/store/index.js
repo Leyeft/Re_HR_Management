@@ -10,6 +10,7 @@ import settingsReducer from './settingsSlice';
 import skillsReducer from './skillsSlice';
 import notificationsReducer from './notificationsSlice';
 import activityReducer from './activitySlice';
+import passwordRequestsReducer from './passwordRequestsSlice';
 import toastReducer from './toastSlice';
 import themeReducer, { syncTheme } from './themeSlice';
 
@@ -26,6 +27,7 @@ import themeReducer, { syncTheme } from './themeSlice';
  *   skills      – skills employees can have (with a level, via the employee_skill pivot)
  *   notifications – in-app notifications + unread count (the bell)
  *   activity    – the audit trail (Admin/HR)
+ *   passwordRequests – "ask HR to reset my password" requests (Admin/HR)
  *   theme       – light / dark mode (saved in this browser)
  */
 export const store = configureStore({
@@ -41,6 +43,7 @@ export const store = configureStore({
         skills: skillsReducer,
         notifications: notificationsReducer,
         activity: activityReducer,
+        passwordRequests: passwordRequestsReducer,
         theme: themeReducer,
     },
 });

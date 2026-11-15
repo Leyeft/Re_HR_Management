@@ -25,6 +25,7 @@ export const ADMIN_LINKS = [
     { to: '/settings/leave', label: 'Leave settings', can: 'manage_staff' },
     { to: '/skills', label: 'Skills', can: 'manage_staff' },
     { to: '/activity', label: 'Activity log', can: 'manage_staff' },
+    { to: '/hr/password-requests', label: 'Password requests', can: 'manage_staff' },
 ];
 
 const desktopLink = ({ isActive }) =>

@@ -46,6 +46,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\EnsureRole::class,
             // The signed-in user must be a Head of Department.
             'head' => \App\Http\Middleware\EnsureDepartmentHead::class,
+            // After HR gives a temporary password, the person must change it before anything else.
+            'password.changed' => \App\Http\Middleware\EnsurePasswordChanged::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

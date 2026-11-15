@@ -4,6 +4,7 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../api/client';
 import useApiForm from '../../hooks/useApiForm';
 import GuestCard from '../../layouts/GuestCard';
@@ -33,6 +34,9 @@ export default function ForgotPassword() {
                     <PrimaryButton className="w-full justify-center" disabled={form.processing}>
                         {form.processing ? 'Sending…' : 'Email me a reset link'}
                     </PrimaryButton>
+                    <p className="text-center text-sm text-muted">
+                        Can't get into your email? <Link to="/ask-hr" className="text-primary-text hover:underline">Ask HR to reset it</Link>
+                    </p>
                 </form>
             )}
         </GuestCard>
